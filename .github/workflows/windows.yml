@@ -1,0 +1,36 @@
+name: BOER Crosshair Windows
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and build native x64
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --parallel
+      - name: Run portable and actual Windows GUI smoke tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package executable and verification manifest
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Copy-Item 'build/Release/BOER-Crosshair.exe' 'dist/BOER-Crosshair.exe'
+          Copy-Item README.md dist/README.md
+          $file = Get-Item dist/BOER-Crosshair.exe
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  BOER-Crosshair.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          "Native executable: $($file.Length) bytes" | Write-Host
+          Compress-Archive -Path dist/* -DestinationPath BOER-Crosshair-Windows-x64.zip -Force
+          $digest = Get-FileHash BOER-Crosshair-Windows-x64.zip -Algorithm SHA256
+          $digest | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BOER-Crosshair-Windows-x64
+          path: BOER-Crosshair-Windows-x64.zip
+          if-no-files-found: error
