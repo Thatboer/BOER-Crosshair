@@ -15,12 +15,16 @@ An original BOER Studio project. No Electron, web server, background model, GPU 
 
 | Default shortcut | Action |
 |---|---|
+| Ctrl + Shift + F2 | General |
+| Ctrl + Shift + F3 | AR / rifle |
+| Ctrl + Shift + F4 | Shotgun |
+| Ctrl + Shift + F5 | Sniper |
 | Ctrl + Shift + F6 | Next weapon profile |
 | Ctrl + Shift + F7 | Previous weapon profile |
 | Ctrl + Shift + F8 | Pause / enable |
 | Ctrl + Shift + F9 | Open editor |
  
-All four are rebindable. If Windows rejects a conflicting combination, the editor restores the previous set. These shortcuts control BOER Crosshair only; they never send game inputs.
+All eight are rebindable. If Windows rejects a conflicting combination, the editor restores the previous set. These shortcuts control BOER Crosshair only; they never send game inputs.
 
 ## Customization
 Four weapon slots per approved application, copied from your default designer when added. Individual top/bottom/left/right arms, center dot, and ring; arm length, central gap, thickness, dot diameter, ring radius, outline size/color, fill color, opacity, rotation, and pixel offsets. See the actual shape update on three preview backgrounds, independent of gameplay. Import/export the selected reticle as a small INI without any application permission or executable path. All profile settings are stored locally in `%LOCALAPPDATA%\BOER Crosshair\profiles.ini`. Neither game content nor input is captured or transmitted.
@@ -52,4 +56,4 @@ g++ -std=c++17 -O2 -Wall -Wextra -I src tests/core_test.cpp -o core_test
 ./core_test
 ```
 
-Windows CI compiles native executable and runs automated geometry, restrictions and native window/settings smoke tests, then packages a signed-by-hash portable artifact (SHA256, not Authenticode). Local user verification is still required for visible rendering, true RAM usage on your PC, hotkey conflicts, multi-monitor scaling and permitted-app compatibility. Target design uses negligible idle CPU and a compact process working set; no quantitative performance claim without measuring on Windows.
+Windows CI compiles the native executable, runs automated geometry, restrictions, native window, actual synthetic layered-window and settings smoke tests, measures a paused tray process on Windows, then packages a portable artifact with SHA256 checksums (not an Authenticode signature). Local user verification is still required for visible rendering, true RAM usage on your PC, hotkey conflicts, multi-monitor scaling and permitted-app compatibility. Target design uses negligible idle CPU and a compact process working set; see the packaged measurements for CI idle RAM and CPU; local results can differ.

@@ -16,12 +16,46 @@ jobs:
           cmake --build build --config Release --parallel
       - name: Run portable and actual Windows GUI smoke tests
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Measure actual Windows paused tray idle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Start-Process -FilePath (Resolve-Path 'build/Release/BOER-Crosshair.exe') -ArgumentList '--benchmark' -PassThru
+          try {
+            Start-Sleep -Seconds 4
+            $p.Refresh()
+            if ($p.HasExited) { throw "Benchmark exited before sampling: $($p.ExitCode)" }
+            $before = $p.TotalProcessorTime.TotalMilliseconds
+            $ws = $p.WorkingSet64
+            $watch = [System.Diagnostics.Stopwatch]::StartNew()
+            Start-Sleep -Seconds 5
+            $watch.Stop()
+            $p.Refresh()
+            if ($p.HasExited) { throw "Benchmark exited before second sample: $($p.ExitCode)" }
+            $after = $p.TotalProcessorTime.TotalMilliseconds
+            $cpu = [Math]::Round(100 * ($after - $before) / $watch.Elapsed.TotalMilliseconds, 3)
+            $memory = [Math]::Round($p.WorkingSet64 / 1MB, 2)
+            $peak = [Math]::Round($p.PeakWorkingSet64 / 1MB, 2)
+            $report = @(
+              'Native Windows Server 2025 CI runner — paused tray mode, no game',
+              "Working set: $memory MiB",
+              "Working set initial sample: $([Math]::Round($ws / 1MB,2)) MiB",
+              "Peak working set since launch: $peak MiB",
+              "Average one-core CPU over five seconds: $cpu %",
+              'Local gaming-system results may differ; no gameplay or microphone/screen data captured.'
+            )
+            $report | Tee-Object -FilePath MEASUREMENTS.txt
+            if (!$p.WaitForExit(20000) -or $p.ExitCode -ne 0) { throw "Benchmark did not complete normally" }
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id -Force }
+          }
       - name: Package executable and verification manifest
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist -Force | Out-Null
           Copy-Item 'build/Release/BOER-Crosshair.exe' 'dist/BOER-Crosshair.exe'
           Copy-Item README.md dist/README.md
+          Copy-Item MEASUREMENTS.txt dist/MEASUREMENTS.txt
           $file = Get-Item dist/BOER-Crosshair.exe
           $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  BOER-Crosshair.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
