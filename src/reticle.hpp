@@ -33,6 +33,32 @@ inline std::array<Reticle,WeaponCount> defaults() {
     rs[Sniper].dot=true; rs[Sniper].dotSize=3; rs[Sniper].color=0xe6bdff;
     return rs;
 }
+struct Preset { const wchar_t* name; Reticle style; };
+inline std::array<Preset,12> gallery() {
+    auto make=[](auto adjust){Reticle r{};adjust(r);return clamp(r);};
+    return {{
+        {L"BOER Violet",make([](Reticle&r){r.color=0xbb8cff;r.dot=true;r.length=11;r.gap=5;})},
+        {L"Pinpoint",make([](Reticle&r){r.top=r.bottom=r.left=r.right=false;r.dot=true;r.dotSize=3;r.color=0xf8f8ff;})},
+        {L"Mint classic",make([](Reticle&r){r.color=0x9aff75;r.length=12;r.gap=5;})},
+        {L"Ice T",make([](Reticle&r){r.color=0x70e9ff;r.top=false;r.length=12;r.gap=4;r.dot=true;})},
+        {L"Amber circle",make([](Reticle&r){r.top=r.bottom=r.left=r.right=false;r.ring=true;r.ringRadius=21;r.color=0xffce75;})},
+        {L"Starburst",make([](Reticle&r){r.angle=45;r.length=13;r.gap=3;r.color=0xf3acf9;})},
+        {L"Dot + ring",make([](Reticle&r){r.top=r.bottom=r.left=r.right=false;r.ring=r.dot=true;r.ringRadius=15;r.dotSize=4;r.color=0x83d7fc;})},
+        {L"Fine white",make([](Reticle&r){r.color=0xffffff;r.outline=1;r.thickness=1;r.length=10;r.gap=4;})},
+        {L"Coral bracket",make([](Reticle&r){r.top=r.bottom=false;r.color=0xff8f9e;r.length=10;r.thickness=3;r.gap=7;})},
+        {L"Lime focus",make([](Reticle&r){r.color=0xb9ff5c;r.dot=true;r.gap=8;r.length=8;r.thickness=3;})},
+        {L"Midnight halo",make([](Reticle&r){r.top=r.bottom=r.left=r.right=false;r.ring=true;r.dot=true;r.color=0x17121f;r.outlineColor=0xf1e6ff;r.outline=2;r.ringRadius=14;})},
+        {L"Compact gold",make([](Reticle&r){r.color=0xffe6b0;r.length=5;r.gap=2;r.dot=true;r.thickness=2;})}
+    }};
+}
+inline std::wstring cleanProfileName(std::wstring name) {
+    if(name.size()>48)name.resize(48);
+    name.erase(std::remove_if(name.begin(),name.end(),[](wchar_t c){return c<32||c==127;}),name.end());
+    auto nonSpace=[](wchar_t c){return c!=L' '&&c!=L'\t';};
+    auto begin=std::find_if(name.begin(),name.end(),nonSpace);
+    auto end=std::find_if(name.rbegin(),name.rend(),nonSpace).base();
+    return begin<end?std::wstring(begin,end):L"";
+}
 inline float boxDist(float x,float y,float cx,float cy,float hx,float hy) {
     float dx=std::fabs(x-cx)-hx, dy=std::fabs(y-cy)-hy;
     return std::hypot(std::max(0.f,dx),std::max(0.f,dy))+std::min(0.f,std::max(dx,dy));

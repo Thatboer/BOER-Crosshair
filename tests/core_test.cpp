@@ -31,5 +31,17 @@ int main() {
   assert(!approved(L"C:\\Games\\Fortnite\\game.exe",L"C:\\Games\\Fortnite\\game.exe"));
   assert(blend(0x00000000,0x112233)==0xff112233);
   assert(blend(0xff765432,0x112233)==0xff765432);
+  auto galleryStyles=gallery();
+  std::vector<std::vector<std::uint32_t>> sample;
+  for(const auto&p:galleryStyles){
+    assert(p.name&&*p.name);
+    auto bitmap=render(p.style,96,96);
+    assert(std::any_of(bitmap.begin(),bitmap.end(),[](auto v){return v!=0;}));
+    assert(std::find(sample.begin(),sample.end(),bitmap)==sample.end());
+    sample.push_back(std::move(bitmap));
+  }
+  assert(cleanProfileName(L"   Arcade Test  ")==L"Arcade Test");
+  assert(cleanProfileName(L"\r\n\t ").empty());
+  assert(cleanProfileName(std::wstring(60,L'x')).size()==48);
   std::cout<<"Core geometry, masking, opacity, premultiplication, presets and policy tests passed.\n";
 }

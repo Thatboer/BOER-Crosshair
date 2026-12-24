@@ -49,22 +49,73 @@ jobs:
           } finally {
             if (!$p.HasExited) { Stop-Process -Id $p.Id -Force }
           }
-      - name: Package executable and verification manifest
+      - name: Stage standalone executable and verification evidence
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist -Force | Out-Null
           Copy-Item 'build/Release/BOER-Crosshair.exe' 'dist/BOER-Crosshair.exe'
-          Copy-Item README.md dist/README.md
           Copy-Item MEASUREMENTS.txt dist/MEASUREMENTS.txt
           $file = Get-Item dist/BOER-Crosshair.exe
           $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  BOER-Crosshair.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
           "Native executable: $($file.Length) bytes" | Write-Host
-          Compress-Archive -Path dist/* -DestinationPath BOER-Crosshair-Windows-x64.zip -Force
-          $digest = Get-FileHash BOER-Crosshair-Windows-x64.zip -Algorithm SHA256
-          $digest | Format-List
+          "SHA256: $hash" | Write-Host
       - uses: actions/upload-artifact@v4
         with:
-          name: BOER-Crosshair-Windows-x64
-          path: BOER-Crosshair-Windows-x64.zip
+          name: BOER-Crosshair-verification
+          path: dist/
           if-no-files-found: error
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BOER-Crosshair-verification
+          path: verified
+      - name: Publish one private, standalone EXE release asset and verify download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = "build-$env:GITHUB_RUN_NUMBER"
+          $expected = ((Get-Content verified/SHA256SUMS.txt).Split(' ')[0]).ToLowerInvariant()
+          $source = 'verified/BOER-Crosshair.exe'
+          $actual = (Get-FileHash $source -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expected -ne $actual) { throw 'CI artifact checksum mismatch' }
+          $notes = @(
+            'Standalone Windows x64 application. Download only BOER-Crosshair.exe; no extraction or installation required.',
+            '',
+            'Unsigned development build. Smart App Control may block unsigned executables. Do not disable security features; use a future trusted-signed release when available.',
+            '',
+            "SHA256: $actual",
+            "Source commit: $env:GITHUB_SHA",
+            "CI evidence: https://github.com/$repo/actions/runs/$env:GITHUB_RUN_ID",
+            '',
+            'Automated Windows tests passed (renderer, profile validation, native controls, synthetic layered-window placement and clipping).',
+            '',
+            'Idle measurement:'
+          ) + (Get-Content verified/MEASUREMENTS.txt)
+          $notes | Set-Content -Encoding utf8 release-notes.md
+          gh release view $tag --repo $repo --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag $source --repo $repo --target $env:GITHUB_SHA --title "BOER Crosshair | Build $env:GITHUB_RUN_NUMBER" --notes-file release-notes.md --latest
+            if ($LASTEXITCODE -ne 0) { throw 'Private release creation failed' }
+          }
+          $info = gh release view $tag --repo $repo --json assets,url,tagName | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or @($info.assets).Count -ne 1 -or $info.assets[0].name -ne 'BOER-Crosshair.exe') {
+            throw 'Release must contain exactly one direct EXE asset'
+          }
+          gh release download $tag --repo $repo --pattern BOER-Crosshair.exe --dir downloaded
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot verify release asset download' }
+          $downloadedHash = (Get-FileHash downloaded/BOER-Crosshair.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($downloadedHash -ne $expected) { throw 'Release download checksum mismatch' }
+          "Verified direct release SHA256: $downloadedHash" | Write-Host
+          $info.url | Write-Host
