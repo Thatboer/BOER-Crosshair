@@ -6,7 +6,7 @@ An original BOER Studio project by Jesse Bohmer. This is a newly released projec
 
 ## Download — Windows 10 / 11 x64
 
-1. Download [BOER-Crosshair.exe](https://github.com/Thatboer/BOER-Crosshair/releases/latest/download/BOER-Crosshair.exe) directly (repository access may be required before public launch). No archive extraction or installer. The app runs as your normal user, not administrator. It starts **paused** every time.
+1. Download [BOER-Crosshair.exe](https://github.com/Thatboer/BOER-Crosshair/releases/latest/download/BOER-Crosshair.exe) directly. No archive extraction or installer. The app runs as your normal user, not administrator. It starts **paused** every time.
 2. Create a custom shape in the **Default designer**, or browse the 12 original visual presets; the preview has three backgrounds and 1×–3× zoom. Use **Quick start** at any time.
 3. Only for an application and mode that explicitly permit external crosshairs: **Add permitted application**, select its actual executable, and confirm. The exact foreground executable path is matched; other windows never display the overlay.
 4. Rename or duplicate approved app profiles, then edit General, AR / rifle, Shotgun, or Sniper independently. Configure the desired profile, Save profiles, and enable. The desktop and other applications do not get a generic always-on crosshair.
@@ -25,6 +25,10 @@ An original BOER Studio project by Jesse Bohmer. This is a newly released projec
 | Ctrl + Shift + F9 | Open editor |
  
 All eight are rebindable. If Windows rejects a conflicting combination, the editor restores the previous set. These shortcuts control BOER Crosshair only; they never send game inputs.
+
+## v0.3 development preview
+
+The preview introduces an original BOER studio layout inspired by the general live-editor, gallery, and keybinding workflow described on Crosshair X’s official product site. It provides a larger preview, clickable weapon slots, separate Design / Presets / Profiles / Shortcuts pages, live sliders with exact numeric controls, inline visual presets, and a persistent overlay status. It is not a clone; no proprietary assets or code are used. The existing v0.2 release remains the stable download and the exact build currently under review. The preview is unsigned and is not part of that review.
 
 ## Customization
 Four weapon slots per approved application, copied from your default designer when added. Individual top/bottom/left/right arms, center dot, and ring; precision steppers for arm length, central gap, thickness, dot diameter, ring radius, outline size/color, fill color, opacity, rotation, and pixel offsets. See the actual shape update on three preview backgrounds, independent of gameplay. Browse 12 original presets in a visual gallery. Rename authorized app profiles, duplicate their four reticles only to a separately approved executable, and remove profiles. Import/export one reticle or all four slots as a small validated INI (no executable path or app permission). Invalid/missing/out-of-range fields reject the entire import; saving and exports replace files atomically. The editor scales to fit the monitor and preview magnification stays independent of overlay size. All profile settings are stored locally in `%LOCALAPPDATA%\BOER Crosshair\profiles.ini`. Neither game content nor input is captured or transmitted.

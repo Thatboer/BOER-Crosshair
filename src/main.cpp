@@ -22,12 +22,12 @@ namespace {
 constexpr UINT RefreshMsg=WM_APP+1, TrayMsg=WM_APP+2;
 constexpr int IdGame=100,IdWeapon=101,IdAdd=102,IdRemove=103,IdEnable=104,IdSave=105,
     IdReset=106,IdExport=107,IdImport=108,IdColorChoose=109,IdOutlineChoose=110,
-    IdApplyKeys=111,IdBg=112,IdZoom=113,IdStatus=114,IdQuit=115,IdRename=116,IdDuplicate=117,IdGallery=118,IdProfileExport=119,IdProfileImport=120,IdOnboarding=121,IdPath=122;
-constexpr int NumericBase=200, FlagBase=220, ColorID=240,OutlineColorID=241,HotkeyBase=250,NumericSpinBase=300;
+    IdApplyKeys=111,IdBg=112,IdZoom=113,IdStatus=114,IdQuit=115,IdRename=116,IdDuplicate=117,IdGallery=118,IdProfileExport=119,IdProfileImport=120,IdOnboarding=121,IdPath=122,IdState=123,IdTabDesign=130,IdTabGallery=131,IdTabProfiles=132,IdTabKeys=133,IdSlotBase=140,IdPresetBase=150;
+constexpr int NumericBase=200, FlagBase=220, ColorID=240,OutlineColorID=241,HotkeyBase=250,NumericSpinBase=300,SliderBase=350;
 constexpr std::array<int,10> Minimum{1,0,1,1,2,0,0,0,-200,-200};
 constexpr std::array<int,10> Maximum{60,60,18,24,110,8,100,359,200,200};
 constexpr int TrayEditor=500,TrayToggle=501,TrayExit=502,TrayWeaponBase=510;
-constexpr COLORREF Ink=RGB(231,227,242),Muted=RGB(168,161,190),Surface=RGB(24,22,34), Accent=RGB(182,152,248);
+constexpr COLORREF Ink=RGB(231,227,242),Muted=RGB(168,161,190),Surface=RGB(17,18,27), Accent=RGB(183,153,255);
 constexpr std::array<const wchar_t*,10> Fields{L"Arm length",L"Center gap",L"Thickness",L"Dot diameter",L"Ring radius",L"Outline",L"Opacity %",L"Rotation °",L"Offset X",L"Offset Y"};
 constexpr std::array<int Reticle::*,10> Members{&Reticle::length,&Reticle::gap,&Reticle::thickness,&Reticle::dotSize,&Reticle::ringRadius,&Reticle::outline,&Reticle::opacity,&Reticle::angle,&Reticle::offsetX,&Reticle::offsetY};
 constexpr std::array<const wchar_t*,6> Flags{L"Top arm",L"Bottom arm",L"Left arm",L"Right arm",L"Center dot",L"Ring"};
@@ -58,7 +58,8 @@ struct App {
     HWINEVENTHOOK foregroundHook=nullptr,locationHook=nullptr,minimizeHook=nullptr;
     std::vector<std::array<int,4>> layoutBounds;
     std::vector<HWND> layoutControls;
-    std::vector<int> layoutFonts;
+    std::vector<int> layoutFonts,layoutPages;
+    int page=0,buildingPage=-1;
     std::filesystem::path config;
     std::vector<Game> games{Game{L"",L"Default designer",defaults(),0}};
     std::array<WORD,KeyCount> keys=DefaultKeys;
@@ -271,6 +272,7 @@ void CALLBACK eventHook(HWINEVENTHOOK,DWORD event,HWND h,LONG object,LONG child,
         PostMessageW(app.editor,RefreshMsg,0,0);
 }
 Reticle& editing(){return app.games[app.selectedGame].styles[app.selectedWeapon];}
+void invalidateButtons(){for(int i=IdSlotBase;i<IdSlotBase+WeaponCount;++i)if(control(i))InvalidateRect(control(i),nullptr,FALSE);if(control(IdState))SetWindowTextW(control(IdState),app.enabled?L"ARMED • approved apps only":L"PAUSED • preview only");}
 void syncEditor(){
     app.loading=true;
     const auto&r=editing();
@@ -283,7 +285,8 @@ void syncEditor(){
     EnableWindow(control(IdRemove),app.selectedGame!=0);
     EnableWindow(control(IdRename),app.selectedGame!=0);
     EnableWindow(control(IdDuplicate),app.games.size()<25);
-    app.loading=false;InvalidateRect(app.preview,nullptr,FALSE);
+    for(int i=0;i<10;++i)SendMessageW(control(SliderBase+i),TBM_SETPOS,TRUE,r.*Members[i]);
+    app.loading=false;invalidateButtons();InvalidateRect(app.preview,nullptr,FALSE);
 }
 void readEditor(){
     if(app.loading||!app.editor||!app.preview)return;
@@ -296,7 +299,7 @@ void readEditor(){
     if(auto c=parseColor(textOf(control(ColorID),8)))r.color=*c;
     if(auto c=parseColor(textOf(control(OutlineColorID),8)))r.outlineColor=*c;
     r=clamp(r);
-    if(!sameStyle(r,editing())){editing()=r;app.dirty=true;InvalidateRect(app.preview,nullptr,FALSE);refreshOverlay();}
+    if(!sameStyle(r,editing())){editing()=r;for(int i=0;i<10;++i)SendMessageW(control(SliderBase+i),TBM_SETPOS,TRUE,r.*Members[i]);app.dirty=true;InvalidateRect(app.preview,nullptr,FALSE);refreshOverlay();}
 }
 void populateGames(){
     SendMessageW(control(IdGame),CB_RESETCONTENT,0,0);
@@ -479,7 +482,7 @@ void applyKeys(){
 void toggleEnabled(){
     if(!app.enabled&&app.games.size()<=1){setStatus(L"Add a permitted application first. The default designer is preview-only.");CheckDlgButton(app.editor,IdEnable,BST_UNCHECKED);return;}
     if(!app.enabled&&(!app.foregroundHook||!app.locationHook||!app.minimizeHook)){setStatus(L"Foreground tracking unavailable. Preview-only.");CheckDlgButton(app.editor,IdEnable,BST_UNCHECKED);return;}
-    app.enabled=!app.enabled;CheckDlgButton(app.editor,IdEnable,app.enabled?BST_CHECKED:BST_UNCHECKED);refreshOverlay();
+    app.enabled=!app.enabled;invalidateButtons();CheckDlgButton(app.editor,IdEnable,app.enabled?BST_CHECKED:BST_UNCHECKED);refreshOverlay();
     setStatus(app.enabled?L"Enabled for approved foreground apps only.":L"Paused. No external crosshair is visible.");
 }
 void selectWeapon(int index,bool relative=false){
@@ -512,12 +515,12 @@ void trayMenu(){
     if(cmd)PostMessageW(app.editor,WM_COMMAND,MAKEWPARAM(cmd,0),0);
     PostMessageW(app.editor,WM_NULL,0,0);
 }
-constexpr int BaseWidth=916,BaseHeight=778;
+constexpr int BaseWidth=1040,BaseHeight=690;
 int px(int logical){return MulDiv(logical,static_cast<int>(app.layoutDpi),96);}
 void refreshFonts(){
     HFONT oldFont=app.font,oldHead=app.heading,oldSmall=app.smallFont;
     auto font=[](int size,int weight){return CreateFontW(-px(size),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");};
-    app.font=font(16,FW_NORMAL);app.heading=font(29,FW_BOLD);app.smallFont=font(13,FW_SEMIBOLD);
+    app.font=font(15,FW_NORMAL);app.heading=font(31,FW_BOLD);app.smallFont=font(12,FW_SEMIBOLD);
     for(std::size_t i=0;i<app.layoutControls.size();++i){
         HFONT f=app.layoutFonts[i]==1?app.heading:app.layoutFonts[i]==2?app.smallFont:app.font;
         SendMessageW(app.layoutControls[i],WM_SETFONT,reinterpret_cast<WPARAM>(f),TRUE);
@@ -549,76 +552,128 @@ void applyLayout(HWND h,const RECT* suggested=nullptr){
 }
 HWND make(const wchar_t*className,const wchar_t*text,DWORD style,int x,int y,int w,int h,int id=0,DWORD ex=0,HFONT font=nullptr){
     HWND c=CreateWindowExW(ex,className,text,WS_CHILD|WS_VISIBLE|style,px(x),px(y),px(w),px(h),app.editor,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),app.instance,nullptr);
-    if(c){SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(font?font:app.font),TRUE);app.layoutControls.push_back(c);app.layoutBounds.push_back({x,y,w,h});app.layoutFonts.push_back(font==app.heading?1:font==app.smallFont?2:0);}return c;
+    if(c){SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(font?font:app.font),TRUE);app.layoutControls.push_back(c);app.layoutBounds.push_back({x,y,w,h});app.layoutFonts.push_back(font==app.heading?1:font==app.smallFont?2:0);app.layoutPages.push_back(app.buildingPage);}return c;
 }
 void label(const wchar_t*t,int x,int y,int w,int h=20,HFONT f=nullptr){make(L"STATIC",t,SS_LEFT,x,y,w,h,0,0,f);}
-void button(const wchar_t*t,int x,int y,int w,int h,int id){make(L"BUTTON",t,WS_TABSTOP|BS_PUSHBUTTON,x,y,w,h,id);}
+void button(const wchar_t*t,int x,int y,int w,int h,int id){make(L"BUTTON",t,WS_TABSTOP|BS_OWNERDRAW,x,y,w,h,id);}
 void combo(int id,int x,int y,int w){make(WC_COMBOBOXW,L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,x,y,w,300,id);}
 void numeric(int i,int x,int y){
-    label(Fields[i],x,y+4,120);
-    make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,x+127,y,58,25,NumericBase+i,WS_EX_CLIENTEDGE);
+    label(Fields[i],x,y+4,112);
+    auto slider=make(TRACKBAR_CLASSW,L"",WS_TABSTOP|TBS_NOTICKS|TBS_HORZ,x+108,y-1,112,29,SliderBase+i);
+    SendMessageW(slider,TBM_SETRANGEMIN,FALSE,Minimum[i]);SendMessageW(slider,TBM_SETRANGEMAX,TRUE,Maximum[i]);
+    make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,x+225,y,48,26,NumericBase+i,WS_EX_CLIENTEDGE);
     SendMessageW(control(NumericBase+i),EM_SETLIMITTEXT,5,0);
-    auto spin=make(UPDOWN_CLASSW,L"",UDS_SETBUDDYINT|UDS_ARROWKEYS|UDS_NOTHOUSANDS,x+185,y,17,25,NumericSpinBase+i);
+    auto spin=make(UPDOWN_CLASSW,L"",UDS_SETBUDDYINT|UDS_ARROWKEYS|UDS_NOTHOUSANDS,x+273,y,16,26,NumericSpinBase+i);
     SendMessageW(spin,UDM_SETBUDDY,reinterpret_cast<WPARAM>(control(NumericBase+i)),0);
     SendMessageW(spin,UDM_SETRANGE32,Minimum[i],Maximum[i]);
 }
+void showPage(int page){
+    if(page<0||page>3)return;
+    app.page=page;
+    for(std::size_t i=0;i<app.layoutControls.size();++i)
+        if(app.layoutPages[i]>=0)ShowWindow(app.layoutControls[i],app.layoutPages[i]==page?SW_SHOW:SW_HIDE);
+    for(int i=IdTabDesign;i<=IdTabKeys;++i)InvalidateRect(control(i),nullptr,FALSE);
+    InvalidateRect(app.editor,nullptr,TRUE);
+}
 void addControls(){
     app.loading=true;
-    label(L"BOER CROSSHAIR",22,15,460,35,app.heading);
-    label(L"DESK RETICLE STUDIO  /  LIGHTWEIGHT WINDOWS",23,51,635,20,app.smallFont);
-    button(L"Quick start",735,24,156,32,IdOnboarding);
-    label(L"APPLICATION PROFILE",23,85,290,20,app.smallFont);
-    combo(IdGame,22,108,304);
-    button(L"+ Add permitted application",22,143,195,29,IdAdd);button(L"Remove",224,143,102,29,IdRemove);
-    button(L"Rename",22,178,146,29,IdRename);button(L"Duplicate to app",178,178,148,29,IdDuplicate);
-    make(L"STATIC",L"",SS_PATHELLIPSIS,23,210,302,18,IdPath,0,app.smallFont);
-    label(L"WEAPON PROFILE",23,235,280,20,app.smallFont);
-    combo(IdWeapon,22,257,304);
+    label(L"BOER Crosshair",25,14,440,42,app.heading);
+    label(L"STUDIO  /  RETICLE EDITOR",27,59,350,18,app.smallFont);
+    make(L"STATIC",L"PAUSED • preview only",SS_LEFT,716,26,300,25,IdState,0,app.smallFont);
+    button(L"Quick start",888,55,128,30,IdOnboarding);
+    label(L"01   APPLICATION",27,107,300,20,app.smallFont);
+    combo(IdGame,26,131,355);
+    make(L"STATIC",L"",SS_PATHELLIPSIS,27,160,353,20,IdPath,0,app.smallFont);
+    label(L"02   WEAPON SLOT",27,192,300,20,app.smallFont);
+    combo(IdWeapon,26,214,355);
     for(auto t:Weapons)SendMessageW(control(IdWeapon),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
-    button(L"Browse 12 presets",22,292,304,31,IdGallery);
-    label(L"LIVE PREVIEW  /  ACTUAL PIXELS",23,335,290,20,app.smallFont);
-    app.preview=make(L"BoerPreview",L"",0,22,357,304,190,0);
-    combo(IdBg,22,555,188);
-    for(auto t:{L"Grid • dark",L"Light • high contrast",L"Gray • neutral"})SendMessageW(control(IdBg),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
+    ShowWindow(control(IdWeapon),SW_HIDE);
+    for(int i=0;i<WeaponCount;++i)button(Weapons[i],26+i*90,217,85,31,IdSlotBase+i);
+    label(L"03   LIVE PREVIEW",27,269,300,20,app.smallFont);
+    app.preview=make(L"BoerPreview",L"",0,26,293,355,235,0);
+    combo(IdBg,26,536,218);
+    for(auto t:{L"Dark grid",L"Light",L"Neutral gray"})SendMessageW(control(IdBg),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
     SendMessageW(control(IdBg),CB_SETCURSEL,app.background,0);
-    combo(IdZoom,220,555,106);
+    combo(IdZoom,254,536,127);
     for(auto t:{L"Actual 1×",L"Zoom 2×",L"Zoom 3×"})SendMessageW(control(IdZoom),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
     SendMessageW(control(IdZoom),CB_SETCURSEL,app.zoom-1,0);
-    make(L"BUTTON",L"Enable overlay for approved apps",WS_TABSTOP|BS_AUTOCHECKBOX,22,596,304,25,IdEnable);
-    button(L"Save profiles",22,629,142,32,IdSave);button(L"Reset style",176,629,150,32,IdReset);
-    button(L"Export style",22,668,142,29,IdExport);button(L"Import style",176,668,150,29,IdImport);
-    button(L"Export four slots",22,703,142,29,IdProfileExport);button(L"Import four slots",176,703,150,29,IdProfileImport);
-    label(L"RETICLE DESIGN",356,85,350,25,app.smallFont);
-    for(int i=0;i<10;++i)numeric(i,356+(i%2)*230,112+(i/2)*36);
-    label(L"COMPONENTS",356,302,270,22,app.smallFont);
-    for(int i=0;i<6;++i)make(L"BUTTON",Flags[i],WS_TABSTOP|BS_AUTOCHECKBOX,356+(i%3)*150,329+(i/3)*30,140,25,FlagBase+i);
-    label(L"Color",356,399,110);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,414,396,92,27,ColorID,WS_EX_CLIENTEDGE);
-    button(L"Pick",512,396,50,27,IdColorChoose);
-    label(L"Outline",586,399,100);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,652,396,90,27,OutlineColorID,WS_EX_CLIENTEDGE);
-    button(L"Pick",750,396,50,27,IdOutlineChoose);
+    make(L"BUTTON",L"Enable overlay for approved apps",WS_TABSTOP|BS_AUTOCHECKBOX,26,579,355,27,IdEnable);
+    label(L"Only appears in an approved foreground app.",27,610,355,20,app.smallFont);
+    button(L"Design",410,107,143,40,IdTabDesign);button(L"Presets",563,107,143,40,IdTabGallery);
+    button(L"Profiles",716,107,143,40,IdTabProfiles);button(L"Shortcuts",869,107,143,40,IdTabKeys);
+    app.buildingPage=0;
+    label(L"SHAPE, SIZE & POSITION",418,169,584,22,app.smallFont);
+    for(int i=0;i<10;++i)numeric(i,418+(i%2)*300,199+(i/2)*42);
+    label(L"COMPONENTS",418,416,520,22,app.smallFont);
+    for(int i=0;i<6;++i)make(L"BUTTON",Flags[i],WS_TABSTOP|BS_AUTOCHECKBOX,418+(i%3)*195,445+(i/3)*32,185,26,FlagBase+i);
+    label(L"COLORS",418,519,550,20,app.smallFont);
+    label(L"Fill",418,550,70);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,482,546,104,32,ColorID,WS_EX_CLIENTEDGE);
+    button(L"Choose",594,546,94,32,IdColorChoose);
+    label(L"Outline",718,550,70);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,793,546,104,32,OutlineColorID,WS_EX_CLIENTEDGE);
+    button(L"Choose",905,546,104,32,IdOutlineChoose);
     SendMessageW(control(ColorID),EM_SETLIMITTEXT,7,0);SendMessageW(control(OutlineColorID),EM_SETLIMITTEXT,7,0);
-    label(L"GLOBAL SHORTCUTS",356,452,420,20,app.smallFont);
+    button(L"Reset selected slot",418,595,180,31,IdReset);
+    app.buildingPage=1;
+    label(L"ORIGINAL PRESETS  /  click to apply to selected slot",418,169,590,22,app.smallFont);
+    for(int i=0;i<12;++i)button(gallery()[i].name,418+(i%4)*149,202+(i/4)*122,139,112,IdPresetBase+i);
+    label(L"Fine-tune any preset in Design. Changes stay in the selected slot.",418,578,590,25,app.smallFont);
+    button(L"Open larger gallery",418,610,180,28,IdGallery);
+    app.buildingPage=2;
+    label(L"APPLICATION PROFILES",418,172,580,22,app.smallFont);
+    label(L"Add a specific executable only when its publisher permits overlays.",418,204,590,42);
+    button(L"+ Add permitted application",418,255,285,42,IdAdd);
+    button(L"Remove selected profile",718,255,290,42,IdRemove);
+    button(L"Rename selected profile",418,307,285,37,IdRename);button(L"Duplicate to approved app",718,307,290,37,IdDuplicate);
+    label(L"PORTABLE RETICLE FILES",418,377,580,22,app.smallFont);
+    label(L"Export visual settings without executable paths or overlay permissions.",418,409,590,38);
+    button(L"Export selected slot",418,455,285,38,IdExport);button(L"Import selected slot",718,455,290,38,IdImport);
+    button(L"Export all four slots",418,505,285,38,IdProfileExport);button(L"Import all four slots",718,505,290,38,IdProfileImport);
+    label(L"Fortnite / Call of Duty excluded. The designer is always available.",418,583,590,36,app.smallFont);
+    app.buildingPage=3;
+    label(L"GLOBAL SHORTCUTS  /  controls BOER only",418,169,580,22,app.smallFont);
+    label(L"Choose a key combination, then Apply. Conflicts restore your last working set.",418,199,590,43);
     for(int i=0;i<KeyCount;++i){
-        int x=356+(i%2)*230,y=474+(i/2)*35;
-        label(HotkeyLabels[i],x,y+4,112);
-        make(HOTKEY_CLASSW,L"",WS_TABSTOP,x+112,y,105,26,HotkeyBase+i,WS_EX_CLIENTEDGE);
+        int x=418+(i%2)*300,y=251+(i/2)*58;
+        label(HotkeyLabels[i],x,y+4,141);
+        make(HOTKEY_CLASSW,L"",WS_TABSTOP,x+145,y,145,34,HotkeyBase+i,WS_EX_CLIENTEDGE);
         SendMessageW(control(HotkeyBase+i),HKM_SETHOTKEY,app.keys[i],0);
         SendMessageW(control(HotkeyBase+i),HKM_SETRULES,HKCOMB_NONE,MAKELPARAM(HOTKEYF_CONTROL|HOTKEYF_SHIFT,0));
     }
-    button(L"Apply shortcuts",356,615,150,30,IdApplyKeys);
-    label(L"Use only where permitted. Fortnite and COD excluded.",356,657,460,20,app.smallFont);
-    label(L"Profiles and visual files stay on this computer.",356,681,460,20,app.smallFont);
-    label(L"No game-memory access or automatic weapon detection.",356,706,460,20,app.smallFont);
-    make(L"STATIC",L"Paused • add permitted app; preview is always available.",SS_LEFT,22,746,790,25,IdStatus);
-    button(L"Exit",828,741,64,31,IdQuit);
-    populateGames();syncEditor();
+    button(L"Apply shortcuts",418,502,236,40,IdApplyKeys);
+    label(L"Close to tray to edit later without closing your approved app.",418,565,580,42,app.smallFont);
+    app.buildingPage=-1;
+    make(L"STATIC",L"Paused • add an approved app; preview is always available.",SS_LEFT,26,654,725,28,IdStatus,0,app.smallFont);
+    button(L"Save profiles",766,648,150,34,IdSave);
+    button(L"Exit",926,648,86,34,IdQuit);
+    populateGames();syncEditor();showPage(0);
+}
+LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
+    const int id=static_cast<int>(d.CtlID);RECT r=d.rcItem;
+    if(id>=IdPresetBase&&id<IdPresetBase+12){
+        const auto p=gallery()[id-IdPresetBase];
+        sampleReticle(d.hDC,r,p.style,(d.itemState&ODS_SELECTED)!=0);
+        RECT t=r;t.top=t.bottom-px(24);SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,Ink);
+        DrawTextW(d.hDC,p.name,-1,&t,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+    }else{
+        bool active=(id>=IdTabDesign&&id<=IdTabKeys&&id-IdTabDesign==app.page)||(id>=IdSlotBase&&id<IdSlotBase+WeaponCount&&id-IdSlotBase==app.selectedWeapon);
+        bool primary=id==IdSave||id==IdAdd;
+        bool disabled=(d.itemState&ODS_DISABLED)!=0;
+        HBRUSH fill=CreateSolidBrush(disabled?RGB(33,33,43):active||primary?RGB(75,46,144):RGB(36,37,52));
+        HBRUSH edge=CreateSolidBrush(active||primary?Accent:RGB(65,66,89));
+        FillRect(d.hDC,&r,fill);FrameRect(d.hDC,&r,edge);DeleteObject(fill);DeleteObject(edge);
+        SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,disabled?Muted:Ink);
+        auto title=textOf(d.hwndItem,100);r.left+=5;r.right-=5;
+        DrawTextW(d.hDC,title.c_str(),-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+    }
+    if(d.itemState&ODS_FOCUS){RECT f=d.rcItem;InflateRect(&f,-3,-3);DrawFocusRect(d.hDC,&f);}
+    return TRUE;
 }
 LRESULT CALLBACK previewProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(msg==WM_ERASEBKGND)return 1;
     if(msg==WM_PAINT){
         PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);RECT rc{};GetClientRect(h,&rc);
         int W=rc.right,H=rc.bottom;
-        if(W>0&&H>0&&W<=1024&&H<=1024){
+        if(W>0&&H>0&&W<=2048&&H<=2048){
             Reticle r=editing();auto src=render(r,Canvas,Canvas);std::vector<std::uint32_t> out(static_cast<std::size_t>(W)*H);
             int z=std::max(1,app.zoom);
             for(int y=0;y<H;++y)for(int x=0;x<W;++x){
@@ -647,6 +702,8 @@ void destroyApp(){
 LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(app.taskbarCreated&&msg==app.taskbarCreated){app.tray=Shell_NotifyIconW(NIM_ADD,&app.notify)!=FALSE;return 0;}
     switch(msg){
+    case WM_DRAWITEM: return drawEditorButton(*reinterpret_cast<DRAWITEMSTRUCT*>(l));
+    case WM_HSCROLL:{HWND slider=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(slider);if(!app.loading&&id>=SliderBase&&id<SliderBase+10){int value=static_cast<int>(SendMessageW(slider,TBM_GETPOS,0,0));SetDlgItemInt(app.editor,NumericBase+id-SliderBase,static_cast<UINT>(value),TRUE);readEditor();return 0;}break;}
     case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:
         SetTextColor(reinterpret_cast<HDC>(w),Ink);SetBkColor(reinterpret_cast<HDC>(w),Surface);return reinterpret_cast<LRESULT>(app.dark);
     case WM_CTLCOLOREDIT:
@@ -654,6 +711,9 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_COMMAND:{
         int id=LOWORD(w),code=HIWORD(w);
         if(app.loading)break;
+        if(id>=IdTabDesign&&id<=IdTabKeys){showPage(id-IdTabDesign);return 0;}
+        if(id>=IdSlotBase&&id<IdSlotBase+WeaponCount){app.selectedWeapon=id-IdSlotBase;app.games[app.selectedGame].active=app.selectedWeapon;app.dirty=true;syncEditor();refreshOverlay();return 0;}
+        if(id>=IdPresetBase&&id<IdPresetBase+12){editing()=gallery()[id-IdPresetBase].style;app.dirty=true;syncEditor();refreshOverlay();setStatus(L"Preset applied to selected slot. Fine-tune in Design.");return 0;}
         if(id==IdGame&&code==CBN_SELCHANGE){
             app.selectedGame=static_cast<int>(SendMessageW(control(IdGame),CB_GETCURSEL,0,0));if(app.selectedGame<0)app.selectedGame=0;
             app.selectedWeapon=app.games[app.selectedGame].active;syncEditor();return 0;
@@ -712,7 +772,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
 }
 bool init(HINSTANCE i,bool selfTest){
     app.instance=i;
-    INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_HOTKEY_CLASS|ICC_STANDARD_CLASSES|ICC_UPDOWN_CLASS};InitCommonControlsEx(&cc);
+    INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_HOTKEY_CLASS|ICC_STANDARD_CLASSES|ICC_UPDOWN_CLASS|ICC_BAR_CLASSES};InitCommonControlsEx(&cc);
     refreshFonts();
     app.dark=CreateSolidBrush(Surface);
     WNDCLASSW wc{};wc.hInstance=i;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=app.dark;wc.lpfnWndProc=editorProc;wc.lpszClassName=L"BoerCrosshairEditor";wc.hIcon=LoadIconW(i,MAKEINTRESOURCEW(102));if(!wc.hIcon)wc.hIcon=LoadIconW(nullptr,IDI_APPLICATION);
@@ -754,6 +814,13 @@ int selfTest(){
     GalleryState gs{};HWND galleryWindow=CreateDialogParamW(app.instance,MAKEINTRESOURCEW(101),app.editor,galleryProc,reinterpret_cast<LPARAM>(&gs));
     if(!galleryWindow||!GetDlgItem(galleryWindow,1111))return 25;
     SendMessageW(galleryWindow,WM_COMMAND,MAKEWPARAM(1107,BN_CLICKED),0);if(gs.selected!=7)return 26;DestroyWindow(galleryWindow);
+    ShowWindow(app.editor,SW_SHOW);UpdateWindow(app.editor);
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdTabGallery,BN_CLICKED),0);if(app.page!=1||!IsWindowVisible(control(IdPresetBase))||IsWindowVisible(control(NumericBase)))return 36;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdPresetBase+3,BN_CLICKED),0);if(!sameStyle(editing(),gallery()[3].style))return 37;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSlotBase+2,BN_CLICKED),0);if(app.selectedWeapon!=2)return 38;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSlotBase,BN_CLICKED),0);
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdTabDesign,BN_CLICKED),0);
+    SendMessageW(control(SliderBase),TBM_SETPOS,TRUE,37);SendMessageW(app.editor,WM_HSCROLL,MAKEWPARAM(TB_THUMBPOSITION,0),reinterpret_cast<LPARAM>(control(SliderBase)));if(editing().length!=37)return 39;
     SetDlgItemInt(app.editor,NumericBase,37,TRUE);readEditor();if(editing().length!=37)return 15;
     SetWindowTextW(control(ColorID),L"#12ABEF");readEditor();if(editing().color!=0x12abef)return 16;
     if(!saveConfig())return 17;
