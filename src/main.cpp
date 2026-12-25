@@ -625,6 +625,10 @@ void applyLayout(HWND h,const RECT* suggested=nullptr){
     SetWindowPos(h,nullptr,left,top,W,H,SWP_NOACTIVATE|SWP_NOZORDER);layoutToClient(h);
 }
 LRESULT CALLBACK hoverSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR data){
+    const int cid=GetDlgCtrlID(h);const int base=cid>=IdPresetBase&&cid<IdPresetBase+12?IdPresetBase:cid>=IdSavedCardBase&&cid<IdSavedCardBase+12?IdSavedCardBase:cid>=IdFeaturedBase&&cid<IdFeaturedBase+4?IdFeaturedBase:0;
+    if(base&&msg==WM_GETDLGCODE)return DefSubclassProc(h,msg,w,l)|DLGC_WANTARROWS;
+    if(base&&msg==WM_KEYDOWN&&(w==VK_LEFT||w==VK_RIGHT||w==VK_UP||w==VK_DOWN)){int pos=cid-base,limit=base==IdFeaturedBase?4:12;int step=w==VK_LEFT?-1:w==VK_RIGHT?1:w==VK_UP?-4:4;int next=pos+step;if(next>=0&&next<limit){HWND target=GetDlgItem(app.editor,base+next);if(target&&IsWindowVisible(target)&&IsWindowEnabled(target))SetFocus(target);}return 0;}
+    if(msg==WM_SETFOCUS||msg==WM_KILLFOCUS)InvalidateRect(h,nullptr,FALSE);
     if(msg==WM_MOUSEMOVE){if(app.hovered!=h){HWND old=app.hovered;app.hovered=h;if(old&&IsWindow(old))InvalidateRect(old,nullptr,FALSE);TRACKMOUSEEVENT t{sizeof(t),TME_LEAVE,h,0};TrackMouseEvent(&t);InvalidateRect(h,nullptr,FALSE);}}
     else if(msg==WM_MOUSELEAVE){if(app.hovered==h)app.hovered=nullptr;InvalidateRect(h,nullptr,FALSE);}
     else if(msg==WM_NCDESTROY){if(app.hovered==h)app.hovered=nullptr;RemoveWindowSubclass(h,hoverSubclass,id);}
@@ -735,10 +739,10 @@ void refreshGallery(){
         ShowWindow(card,app.page==5&&app.savedMap[j]>=0?SW_SHOW:SW_HIDE);ShowWindow(star,app.page==5&&app.savedMap[j]>=0?SW_SHOW:SW_HIDE);
         InvalidateRect(b,nullptr,FALSE);InvalidateRect(card,nullptr,FALSE);
     }
-    auto message=std::to_wstring(matches.size())+L" original designs  •  Page "+std::to_wstring(app.browsePage+1)+L" / "+std::to_wstring(browsePages)+L"  •  Click a card to apply";EnableWindow(control(IdBrowsePrev),app.browsePage>0);EnableWindow(control(IdBrowseNext),app.browsePage+1<browsePages);
+    auto message=std::to_wstring(matches.size())+L" original designs  •  Page "+std::to_wstring(app.browsePage+1)+L" / "+std::to_wstring(browsePages)+L"  •  Click or Space to apply  ·  Arrow keys to browse";EnableWindow(control(IdBrowsePrev),app.browsePage>0);EnableWindow(control(IdBrowseNext),app.browsePage+1<browsePages);
     SetWindowTextW(control(IdBrowseCount),message.c_str());
     auto count=std::to_wstring(savedMatches.size())+L" designs  •  Page "+std::to_wstring(app.savedPage+1)+L" / "+std::to_wstring(pages);
-    if(savedMatches.empty())count=L"No matching saved designs.";
+    if(savedMatches.empty())count=L"No matching saved designs.";else count+=L"  •  Click or Space to apply  ·  Arrow keys to browse";
     if(control(IdBrowseEmpty))ShowWindow(control(IdBrowseEmpty),app.page==1&&matches.empty()?SW_SHOW:SW_HIDE);
     if(control(IdSavedEmpty))ShowWindow(control(IdSavedEmpty),app.page==5&&savedMatches.empty()?SW_SHOW:SW_HIDE);
     ShowWindow(control(IdBrowseClear),app.page==1&&matches.empty()?SW_SHOW:SW_HIDE);
@@ -965,7 +969,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
         FillRect(d.hDC,&r,app.rail);bool hover=app.hovered==d.hwndItem;
         rounded(d.hDC,r,hover?RGB(47,40,68):Panel,hover?Accent:Edge,px(10));
         int side=std::max(13,static_cast<int>(r.bottom-r.top-px(12)));RECT icon{r.left+px(6),r.top+px(6),r.left+px(6)+side,r.top+px(6)+side};rounded(d.hDC,icon,RGB(24,24,35),Edge,px(6));
-        auto pixels=renderLayers(baseEditing(),extraEditing(),160,160);for(auto&p:pixels)p=blend(p,0x181823);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=160;bi.bmiHeader.biHeight=-160;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(d.hDC,COLORONCOLOR);StretchDIBits(d.hDC,icon.left+2,icon.top+2,side-4,side-4,0,0,160,160,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
+        auto extent=[](const Reticle&v){return std::max({v.top||v.bottom||v.left||v.right?v.length+v.gap+v.thickness+v.outline:0,v.ring?v.ringRadius+v.thickness+v.outline:0,v.dot?v.dotSize+v.outline:0,8})+std::max(std::abs(v.offsetX),std::abs(v.offsetY));};int dim=std::clamp(2*std::max(extent(baseEditing()),extraEditing()?extent(*extraEditing()):0)+10,30,768);auto pixels=renderLayers(baseEditing(),extraEditing(),dim,dim);for(auto&p:pixels)p=blend(p,0x181823);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=dim;bi.bmiHeader.biHeight=-dim;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(d.hDC,COLORONCOLOR);StretchDIBits(d.hDC,icon.left+2,icon.top+2,side-4,side-4,0,0,dim,dim,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
         RECT t{icon.right+px(6),r.top+px(6),r.right-px(3),(r.top+r.bottom)/2+px(1)};SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,Ink);auto old=SelectObject(d.hDC,app.smallFont);DrawTextW(d.hDC,L"CURRENT",-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);t.top=t.bottom;t.bottom=r.bottom-px(3);SetTextColor(d.hDC,Accent);DrawTextW(d.hDC,L"Edit design",-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(d.hDC,old);
     }else if(id==IdLayerBaseCard||id==IdLayerExtraCard){drawLayerCard(d,id==IdLayerBaseCard?0:1);}
     else if(id>=IdPresetBase&&id<IdPresetBase+12){
@@ -995,7 +999,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
         if(id==IdColorChoose||id==IdOutlineChoose){auto c=id==IdColorChoose?editing().color:editing().outlineColor;RECT chip{r.left+2,r.top+px(7),r.left+px(21),r.bottom-px(7)};rounded(d.hDC,chip,rgb24(c),Edge,px(5));r.left+=px(22);}
         DrawTextW(d.hDC,title.c_str(),-1,&r,(page>=0||id==IdEnable?DT_LEFT:DT_CENTER)|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
     }
-    if(d.itemState&ODS_FOCUS){RECT f=d.rcItem;InflateRect(&f,-3,-3);DrawFocusRect(d.hDC,&f);}
+    if(d.itemState&ODS_FOCUS){RECT f=d.rcItem;InflateRect(&f,-2,-2);auto p=CreatePen(PS_SOLID,1,RGB(215,190,255));auto op=SelectObject(d.hDC,p),ob=SelectObject(d.hDC,GetStockObject(HOLLOW_BRUSH));RoundRect(d.hDC,f.left,f.top,f.right,f.bottom,px(8),px(8));SelectObject(d.hDC,op);SelectObject(d.hDC,ob);DeleteObject(p);}
     if(state)RestoreDC(d.hDC,state);return TRUE;
 }
 LRESULT sliderDraw(NMCUSTOMDRAW&d){
@@ -1298,6 +1302,7 @@ int selfTest(){
     if(!IsWindowVisible(control(NumericBase))||IsWindowVisible(control(NumericBase+8)))return 72;
 
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSaved,BN_CLICKED),0);if(!IsWindowVisible(control(IdSavedBrowseCTA))||!IsWindowVisible(control(IdSavedCreateCTA)))return 83;SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSavedBrowseCTA,BN_CLICKED),0);if(app.page!=1||!IsWindowVisible(control(IdPresetBase))||IsWindowVisible(control(NumericBase)))return 36;
+    SetFocus(control(IdPresetBase));SendMessageW(control(IdPresetBase),WM_KEYDOWN,VK_RIGHT,0);if(GetFocus()!=control(IdPresetBase+1))return 99;SendMessageW(control(IdPresetBase+1),WM_KEYDOWN,VK_DOWN,0);if(GetFocus()!=control(IdPresetBase+5))return 100;
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdPresetBase+3,BN_CLICKED),0);if(!sameStyle(editing(),gallery()[3].style))return 37;
     SetWindowTextW(control(IdSearch),L"no match for this query");refreshGallery();if(app.browseMap[0]!=-1||!IsWindowVisible(control(IdBrowseClear)))return 84;SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdBrowseClear,BN_CLICKED),0);if(app.browseMap[0]!=0)return 85;
     SetWindowTextW(control(IdSearch),L"Ice T");refreshGallery();if(app.browseMap[0]!=3||app.browseMap[1]!=-1)return 57;

@@ -38,6 +38,7 @@ jobs:
             [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern bool SetWindowText(IntPtr hwnd,string text);
             [DllImport("user32.dll")] public static extern bool RedrawWindow(IntPtr hwnd, IntPtr r, IntPtr region, uint flags);
             [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageW")] public static extern IntPtr SendText(IntPtr hwnd,uint msg,IntPtr wp,string text);
           }
           '@
           $p=Start-Process (Resolve-Path 'build/Release/BOER-Crosshair.exe') -PassThru
@@ -49,7 +50,7 @@ jobs:
             foreach($tab in @(@(370,'discover'),@(371,'saved-empty'),@(131,'browse'),@(131,'browse-empty'),@(371,'saved'),@(370,'discover-filled'),@(130,'design'),@(130,'transform'),@(130,'designer-compact'),@(130,'designer-wide'),@(132,'profiles'),@(133,'keybinds'),@(162,'settings'))){
               [EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]$tab[0],[IntPtr]::Zero) | Out-Null
               if($tab[1] -eq 'browse'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]400,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]401,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]402,[IntPtr]::Zero) | Out-Null}
-              if($tab[1] -eq 'browse-empty'){[EditorEvidence]::SetWindowText([EditorEvidence]::GetDlgItem($hwnd,163),'zz-no-matching-preset')|Out-Null}
+              if($tab[1] -eq 'browse-empty'){[EditorEvidence]::SendText([EditorEvidence]::GetDlgItem($hwnd,163),0xC,[IntPtr]::Zero,'zz-no-matching-preset')|Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr](163+0x3000000),[EditorEvidence]::GetDlgItem($hwnd,163))|Out-Null}
               if($tab[1] -eq 'design'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]173,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]378,[IntPtr]::Zero) | Out-Null}
               if($tab[1] -eq 'transform'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]379,[IntPtr]::Zero) | Out-Null}
               if($tab[1] -eq 'designer-compact' -or $tab[1] -eq 'designer-wide'){
