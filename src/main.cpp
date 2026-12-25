@@ -308,7 +308,7 @@ void CALLBACK eventHook(HWINEVENTHOOK,DWORD event,HWND h,LONG object,LONG child,
 Reticle& baseEditing(){return app.games[app.selectedGame].styles[app.selectedWeapon];}
 std::optional<Reticle>& extraEditing(){return app.games[app.selectedGame].extra[app.selectedWeapon];}
 Reticle& editing(){return app.selectedLayer==1&&extraEditing()?*extraEditing():baseEditing();}
-void refreshHistoryButtons(){if(!control(IdUndo))return;auto&h=app.games[app.selectedGame].history[app.selectedWeapon];auto undo=L"↶ Undo ("+std::to_wstring(h.undo.size())+L")",redo=L"↷ Redo ("+std::to_wstring(h.redo.size())+L")";SetWindowTextW(control(IdUndo),undo.c_str());SetWindowTextW(control(IdRedo),redo.c_str());EnableWindow(control(IdUndo),!h.undo.empty());EnableWindow(control(IdRedo),!h.redo.empty());}
+void refreshHistoryButtons(){if(!control(IdUndo))return;auto&h=app.games[app.selectedGame].history[app.selectedWeapon];auto undo=L"Undo ("+std::to_wstring(h.undo.size())+L")",redo=L"Redo ("+std::to_wstring(h.redo.size())+L")";SetWindowTextW(control(IdUndo),undo.c_str());SetWindowTextW(control(IdRedo),redo.c_str());EnableWindow(control(IdUndo),!h.undo.empty());EnableWindow(control(IdRedo),!h.redo.empty());}
 void pushState(std::vector<DesignState>&stack,DesignState state){if(stack.size()>=40)stack.erase(stack.begin());stack.push_back(std::move(state));}
 void rememberSlot(int slot,int action=0){auto&g=app.games[app.selectedGame];auto&h=g.history[slot];auto now=GetTickCount64();if(!action||h.lastAction!=action||now-h.lastTime>650||h.undo.empty()||!h.redo.empty())pushState(h.undo,{g.styles[slot],g.extra[slot]});h.redo.clear();h.lastAction=action;h.lastTime=now;if(slot==app.selectedWeapon)refreshHistoryButtons();}
 void rememberEdit(int action=0){rememberSlot(app.selectedWeapon,action);}
@@ -827,7 +827,7 @@ void addControls(){
     label(L"LAYERS",204,607,530,20,app.smallFont);
     app.buildingPage=-1;combo(IdLayer,202,650,250);ShowWindow(control(IdLayer),SW_HIDE);app.buildingPage=0;
     button(L"Layer 1 · Base",202,631,257,47,IdLayerBaseCard);button(L"Layer 2 · Empty",469,631,263,47,IdLayerExtraCard);
-    button(L"+ Add layer",202,684,126,30,IdLayerAdd);button(L"Duplicate",338,684,126,30,IdLayerCopy);button(L"Remove",474,684,126,30,IdLayerRemove);button(L"Center",610,684,122,30,IdCanvasCenter);
+    button(L"Add layer",202,684,126,30,IdLayerAdd);button(L"Duplicate",338,684,126,30,IdLayerCopy);button(L"Remove",474,684,126,30,IdLayerRemove);button(L"Center",610,684,122,30,IdCanvasCenter);
     label(L"Layer inspector",762,120,490,40,app.heading);
     button(L"Geometry",762,162,232,37,IdInspectShape);button(L"Transform",1004,162,232,37,IdInspectTransform);
     app.buildingInspector=0;
@@ -956,6 +956,12 @@ void drawLayerCard(const DRAWITEMSTRUCT&d,int index){
     if(exists){Reticle layer=index==0?baseEditing():*extraEditing();layer.offsetX=layer.offsetY=0;int extent=std::max({layer.top||layer.bottom||layer.left||layer.right?layer.length+layer.gap+layer.thickness+layer.outline:0,layer.ring?layer.ringRadius+layer.thickness+layer.outline:0,layer.dot?layer.dotSize+layer.outline:0,7});const int dim=std::clamp(2*extent+6,24,256);auto pixels=render(layer,dim,dim);for(auto&p:pixels)p=blend(p,0x181823);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=dim;bi.bmiHeader.biHeight=-dim;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(d.hDC,COLORONCOLOR);StretchDIBits(d.hDC,icon.left+2,icon.top+2,side-4,side-4,0,0,dim,dim,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);}
     RECT title=r;title.left=icon.right+px(10);title.right-=px(8);title.top+=px(4);title.bottom=(r.top+r.bottom)/2+px(2);SetTextColor(d.hDC,exists?Ink:Muted);SetBkMode(d.hDC,TRANSPARENT);DrawTextW(d.hDC,index==0?L"Layer 1 · Base":exists?L"Layer 2 · Overlay":L"Layer 2 · Empty",-1,&title,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);RECT meta=title;meta.top=title.bottom;meta.bottom=r.bottom-px(3);auto old=SelectObject(d.hDC,app.smallFont);SetTextColor(d.hDC,active?Accent:Muted);std::wstring description=exists?(active?L"Selected  •  ":L"Edit layer  •  ")+std::to_wstring((index==0?baseEditing():*extraEditing()).opacity)+L"%":L"Add a visual layer";DrawTextW(d.hDC,description.c_str(),-1,&meta,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(d.hDC,old);
 }
+void drawIconLabel(HDC dc,RECT r,const std::wstring&title,Icon icon,COLORREF shade,int size=0){
+    if(size<=0)size=std::max(13,px(17));size=std::min(size,std::max(10,static_cast<int>(r.bottom-r.top)-4));SIZE textSize{};GetTextExtentPoint32W(dc,title.c_str(),static_cast<int>(title.size()),&textSize);int gap=std::max(4,px(6));int available=r.right-r.left;
+    if(icon!=Icon::None&&textSize.cx+size+gap<=available){int x=r.left+(available-textSize.cx-size-gap)/2;boer_icons::draw(dc,icon,x,(r.top+r.bottom-size)/2,size,shade);r.left=x+size+gap;r.right=r.left+textSize.cx+1;}
+    DrawTextW(dc,title.c_str(),-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
+}
+Icon editorActionIcon(int id){switch(id){case IdUndo:return Icon::Undo2;case IdRedo:return Icon::Redo2;case IdSave:case IdSaveDesign:return Icon::Save;case IdQuit:return Icon::LogOut;case IdOnboarding:return Icon::CircleHelp;case IdLayerAdd:return Icon::Plus;case IdLayerCopy:return Icon::Copy;case IdLayerRemove:return Icon::Trash2;case IdCanvasCenter:return Icon::Crosshair;default:return Icon::None;}}
 LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     int state=SaveDC(d.hDC);auto font=reinterpret_cast<HFONT>(SendMessageW(d.hwndItem,WM_GETFONT,0,0));if(font)SelectObject(d.hDC,font);
     const int id=static_cast<int>(d.CtlID);RECT r=d.rcItem;
@@ -994,7 +1000,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
         if(page>=0){drawNavIcon(d.hDC,page,r,active);r.left+=px(26);}
         if(id==IdEnable){COLORREF status=app.enabled?RGB(121,231,166):Accent;HBRUSH b=CreateSolidBrush(status);auto ob=SelectObject(d.hDC,b),op=SelectObject(d.hDC,GetStockObject(NULL_PEN));int cy=(r.top+r.bottom)/2,k=px(5);Ellipse(d.hDC,r.left+px(8),cy-k,r.left+px(8)+2*k,cy+k);SelectObject(d.hDC,ob);SelectObject(d.hDC,op);DeleteObject(b);r.left+=px(25);}
         if(id==IdColorChoose||id==IdOutlineChoose||id==916){auto c=id==IdOutlineChoose?editing().outlineColor:editing().color;RECT chip{r.left+2,r.top+px(7),r.left+px(21),r.bottom-px(7)};rounded(d.hDC,chip,rgb24(c),Edge,px(5));r.left+=px(22);}
-        DrawTextW(d.hDC,title.c_str(),-1,&r,(page>=0||id==IdEnable?DT_LEFT:DT_CENTER)|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
+        if(page>=0||id==IdEnable)DrawTextW(d.hDC,title.c_str(),-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);else drawIconLabel(d.hDC,r,title,editorActionIcon(id),disabled?RGB(123,119,144):Ink);
     }
     if(d.itemState&ODS_FOCUS){RECT f=d.rcItem;InflateRect(&f,-2,-2);auto p=CreatePen(PS_SOLID,1,RGB(215,190,255));auto op=SelectObject(d.hDC,p),ob=SelectObject(d.hDC,GetStockObject(HOLLOW_BRUSH));RoundRect(d.hDC,f.left,f.top,f.right,f.bottom,px(8),px(8));SelectObject(d.hDC,op);SelectObject(d.hDC,ob);DeleteObject(p);}
     if(state)RestoreDC(d.hDC,state);return TRUE;
@@ -1274,6 +1280,7 @@ int selfTest(bool showQuick=false){
     std::error_code ec;std::filesystem::remove(app.config,ec);
     if(!init(GetModuleHandleW(nullptr),true))return 11;
     if(!boer_icons::verify())return 113;
+    if(editorActionIcon(IdUndo)!=Icon::Undo2||editorActionIcon(IdRedo)!=Icon::Redo2||editorActionIcon(IdSave)!=Icon::Save||textOf(control(IdUndo)).find(L"↶")!=std::wstring::npos)return 115;
     if(!FindResourceW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(103),RT_RCDATA))return 114;
     if(app.keys[8]!=MAKEWORD('E',HOTKEYF_CONTROL))return 55;
     if(textOf(app.editor)!=EditorTitle)return 56;
