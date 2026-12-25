@@ -66,7 +66,7 @@ struct App {
     bool quickRegistered=false;
     int quickPreset=0;
     UINT taskbarCreated=0,dpi=96,layoutDpi=96,layoutX=96,layoutY=96;
-    HFONT font=nullptr,heading=nullptr,smallFont=nullptr;
+    HFONT font=nullptr,heading=nullptr,smallFont=nullptr,quickFont=nullptr;
     HBRUSH dark=nullptr,field=nullptr,panel=nullptr,rail=nullptr,header=nullptr;HWND hovered=nullptr;
     HWINEVENTHOOK foregroundHook=nullptr,locationHook=nullptr,minimizeHook=nullptr;
     std::vector<std::array<int,4>> layoutBounds;
@@ -242,7 +242,7 @@ std::wstring foregroundPath(HWND h){
     path.resize(n);return path;
 }
 UINT modifiers(WORD key);
-void closeQuick(bool restore=false){HWND target=app.quickTarget;app.quickTarget=nullptr;if(app.quick){DestroyWindow(app.quick);app.quick=nullptr;app.quickPreview=nullptr;}if(restore&&target&&IsWindow(target)&&!IsIconic(target))SetForegroundWindow(target);}
+void closeQuick(bool restore=false){HWND target=app.quickTarget;app.quickTarget=nullptr;if(app.quick){DestroyWindow(app.quick);app.quick=nullptr;app.quickPreview=nullptr;}if(app.quickFont){DeleteObject(app.quickFont);app.quickFont=nullptr;}if(restore&&target&&IsWindow(target)&&!IsIconic(target))SetForegroundWindow(target);}
 void quickRegistration(bool active){if(!active&&app.quickRegistered){UnregisterHotKey(app.editor,HotkeyBase+8);app.quickRegistered=false;}else if(active&&!app.quickRegistered){WORD k=app.keys[8];app.quickRegistered=RegisterHotKey(app.editor,HotkeyBase+8,modifiers(k),LOBYTE(k))!=FALSE;}}
 void hideOverlay(){closeQuick();quickRegistration(false);if(app.overlay)ShowWindow(app.overlay,SW_HIDE);app.activeWindow=nullptr;app.activeGame=-1;}
 bool displayOverlay(const Reticle& r,const RECT&bounds,const std::optional<Reticle>& extra={}){
@@ -984,7 +984,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     }else{
         const int page=navPage(id);
         bool active=(page>=0&&page==app.page)||(id>=IdSlotBase&&id<IdSlotBase+WeaponCount&&id-IdSlotBase==app.selectedWeapon)||(id>=900&&id<900+WeaponCount&&id-900==app.selectedWeapon)||(id==IdInspectShape&&app.inspector==0)||(id==IdInspectTransform&&app.inspector==1)||(id==IdEnable&&app.enabled)||(id==IdLayerBaseCard&&app.selectedLayer==0)||(id==IdLayerExtraCard&&app.selectedLayer==1)||(id==IdGuides&&app.guides);
-        bool primary=id==IdSave||id==IdAdd||id==IdSaveDesign||id==IdDiscoverBrowse||id==IdApplyKeys||id==IdSavedBrowseCTA||id==IdApplyPosition;
+        bool primary=id==917||id==IdSave||id==IdAdd||id==IdSaveDesign||id==IdDiscoverBrowse||id==IdApplyKeys||id==IdSavedBrowseCTA||id==IdApplyPosition;
         bool disabled=(d.itemState&ODS_DISABLED)!=0,pressed=(d.itemState&ODS_SELECTED)!=0,hover=app.hovered==d.hwndItem;
         COLORREF bg=page>=0?Rail:Surface;
         if(id==IdInspectShape||id==IdInspectTransform||id==IdReset||id==IdColorChoose||id==IdOutlineChoose)bg=Panel;
@@ -1048,10 +1048,10 @@ LRESULT CALLBACK previewProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     }
     return DefWindowProcW(h,msg,w,l);
 }
-constexpr int QSlot=900,QPrev=910,QNext=911,QMinus=912,QPlus=913,QOpacityDown=914,QOpacityUp=915,QColor=916,QFull=917,QClose=918,QInfo=919;
+constexpr int QSlot=900,QPrev=910,QNext=911,QMinus=912,QPlus=913,QOpacityDown=914,QOpacityUp=915,QColor=916,QFull=917,QClose=918,QInfo=919,QPresetLabel=920,QHint=921;
 void syncQuick(){
     if(!app.quick)return;
-    auto&r=editing();std::wstring status=std::wstring(Weapons[app.selectedWeapon])+L"  |  Size "+std::to_wstring(r.length)+L"  |  Opacity "+std::to_wstring(r.opacity)+L"%";
+    auto&r=editing();std::wstring status=std::wstring(Weapons[app.selectedWeapon])+L"  •  "+std::to_wstring(r.opacity)+L"% opacity  •  "+hex(r.color);std::wstring design=L"Custom design";if(!extraEditing()){for(const auto&p:gallery())if(sameStyle(r,p.style)){design=p.name;break;}}SetWindowTextW(GetDlgItem(app.quick,QPresetLabel),design.c_str());
     SetWindowTextW(GetDlgItem(app.quick,QInfo),status.c_str());for(int i=0;i<WeaponCount;++i)InvalidateRect(GetDlgItem(app.quick,QSlot+i),nullptr,FALSE);InvalidateRect(app.quickPreview,nullptr,FALSE);
 }
 LRESULT CALLBACK quickProc(HWND h,UINT msg,WPARAM w,LPARAM l){
@@ -1067,8 +1067,7 @@ LRESULT CALLBACK quickProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         app.selectedGame=app.activeGame;app.selectedWeapon=app.games[app.activeGame].active;app.selectedLayer=0;
         if(id>=QSlot&&id<QSlot+WeaponCount){app.selectedWeapon=id-QSlot;app.games[app.selectedGame].active=app.selectedWeapon;}
         else if(id==QPrev||id==QNext){app.quickPreset=(app.quickPreset+(id==QNext?1:static_cast<int>(gallery().size())-1))%static_cast<int>(gallery().size());useDesign(gallery()[app.quickPreset].style);}
-        else if(id==QMinus){rememberEdit();editing().length--; }
-        else if(id==QPlus){rememberEdit();editing().length++; }
+        else if(id==QMinus||id==QPlus){scaleSelected(id==QPlus?1.15:0.87);syncQuick();return 0;}
         else if(id==QOpacityDown){rememberEdit();editing().opacity-=10; }
         else if(id==QOpacityUp){rememberEdit();editing().opacity+=10; }
         else if(id==QColor){rememberEdit();constexpr std::array<std::uint32_t,7> palette{0xffffff,0x25ef83,0x62d9ff,0xffda48,0xff6679,0xc992ff,0xffa848};auto r=std::find(palette.begin(),palette.end(),editing().color);editing().color= r==palette.end()||r+1==palette.end()?palette[0]:*(r+1);}
@@ -1087,22 +1086,24 @@ void toggleQuick(){
     RECT r{};if(!GetWindowRect(target,&r))return;
     UINT dpi=GetDpiForWindow(target);if(!dpi)dpi=96;
     auto n=[dpi](int v){return MulDiv(v,dpi,96);};
-    RECT frame{0,0,n(340),n(324)};AdjustWindowRectExForDpi(&frame,WS_POPUP|WS_CAPTION|WS_SYSMENU,FALSE,WS_EX_TOOLWINDOW|WS_EX_TOPMOST,dpi);
+    RECT frame{0,0,n(370),n(384)};AdjustWindowRectExForDpi(&frame,WS_POPUP|WS_CAPTION|WS_SYSMENU,FALSE,WS_EX_TOOLWINDOW|WS_EX_TOPMOST,dpi);
     int W=frame.right-frame.left,H=frame.bottom-frame.top;
     MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(MonitorFromWindow(target,MONITOR_DEFAULTTONEAREST),&mi);
     int x=std::clamp(static_cast<int>(r.right-W-n(18)),static_cast<int>(mi.rcWork.left),static_cast<int>(std::max(mi.rcWork.left,mi.rcWork.right-W)));
     int y=std::clamp(static_cast<int>(r.top+n(50)),static_cast<int>(mi.rcWork.top),static_cast<int>(std::max(mi.rcWork.top,mi.rcWork.bottom-H)));
     app.quickTarget=target;app.selectedGame=index;app.selectedWeapon=app.games[index].active;app.selectedLayer=0;
     app.quick=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"BoerQuick",L"BOER  |  Quick editor",WS_POPUP|WS_CAPTION|WS_SYSMENU,x,y,W,H,nullptr,nullptr,app.instance,nullptr);
-    if(!app.quick){app.quickTarget=nullptr;return;}darkFrame(app.quick);
-    auto c=[&](const wchar_t*cls,const wchar_t*t,DWORD flags,int id,int x,int y,int w,int h){const bool btn=wcscmp(cls,L"BUTTON")==0;if(btn)flags|=BS_OWNERDRAW;HWND hWnd=CreateWindowExW(0,cls,t,WS_CHILD|WS_VISIBLE|flags,n(x),n(y),n(w),n(h),app.quick,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),app.instance,nullptr);SendMessageW(hWnd,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);if(btn)SetWindowSubclass(hWnd,hoverSubclass,1,0);return hWnd;};
-    c(L"STATIC",L"",SS_LEFT,QInfo,12,10,316,24);
-    for(int i=0;i<WeaponCount;++i)c(L"BUTTON",Weapons[i],WS_TABSTOP,QSlot+i,12+i*80,40,76,26);
-    app.quickPreview=c(L"BoerPreview",L"",0,0,12,76,316,105);
-    c(L"BUTTON",L"< Preset",WS_TABSTOP,QPrev,12,188,152,28);c(L"BUTTON",L"Preset >",WS_TABSTOP,QNext,176,188,152,28);
-    c(L"BUTTON",L"Size -",WS_TABSTOP,QMinus,12,223,76,28);c(L"BUTTON",L"Size +",WS_TABSTOP,QPlus,92,223,76,28);
-    c(L"BUTTON",L"Opacity -",WS_TABSTOP,QOpacityDown,172,223,76,28);c(L"BUTTON",L"Opacity +",WS_TABSTOP,QOpacityUp,252,223,76,28);
-    c(L"BUTTON",L"Cycle color",WS_TABSTOP,QColor,12,260,100,30);c(L"BUTTON",L"Full editor",WS_TABSTOP,QFull,120,260,100,30);c(L"BUTTON",L"Close / Esc",WS_TABSTOP,QClose,228,260,100,30);
+    if(!app.quick){app.quickTarget=nullptr;return;}darkFrame(app.quick);LOGFONTW qf{};GetObjectW(app.font,sizeof(qf),&qf);qf.lfHeight=-MulDiv(11,dpi,72);app.quickFont=CreateFontIndirectW(&qf);
+    auto c=[&](const wchar_t*cls,const wchar_t*t,DWORD flags,int id,int x,int y,int w,int h){const bool btn=wcscmp(cls,L"BUTTON")==0;if(btn)flags|=BS_OWNERDRAW;HWND hWnd=CreateWindowExW(0,cls,t,WS_CHILD|WS_VISIBLE|flags,n(x),n(y),n(w),n(h),app.quick,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),app.instance,nullptr);SendMessageW(hWnd,WM_SETFONT,reinterpret_cast<WPARAM>(app.quickFont?app.quickFont:GetStockObject(DEFAULT_GUI_FONT)),TRUE);if(btn)SetWindowSubclass(hWnd,hoverSubclass,1,0);return hWnd;};
+    c(L"STATIC",L"APPROVED APP  /  QUICK CONTROLS",SS_LEFT,0,14,10,342,22);
+    c(L"STATIC",L"",SS_LEFT,QInfo,14,36,342,23);
+    for(int i=0;i<WeaponCount;++i)c(L"BUTTON",Weapons[i],WS_TABSTOP,QSlot+i,14+i*87,65,82,32);
+    app.quickPreview=c(L"BoerPreview",L"",0,0,14,106,342,122);
+    c(L"BUTTON",L"‹ Prev",WS_TABSTOP,QPrev,14,237,82,31);c(L"STATIC",L"",SS_CENTER|SS_CENTERIMAGE,QPresetLabel,102,237,166,31);c(L"BUTTON",L"Next ›",WS_TABSTOP,QNext,274,237,82,31);
+    c(L"BUTTON",L"Size −",WS_TABSTOP,QMinus,14,277,82,31);c(L"BUTTON",L"Size +",WS_TABSTOP,QPlus,101,277,82,31);
+    c(L"BUTTON",L"Opacity −",WS_TABSTOP,QOpacityDown,188,277,82,31);c(L"BUTTON",L"Opacity +",WS_TABSTOP,QOpacityUp,275,277,81,31);
+    c(L"BUTTON",L"Cycle color",WS_TABSTOP,QColor,14,318,111,34);c(L"BUTTON",L"Full editor",WS_TABSTOP,QFull,130,318,111,34);c(L"BUTTON",L"Close / Esc",WS_TABSTOP,QClose,246,318,110,34);
+    auto hint=shortcutText(app.keys[8])+L" or Esc to close  •  Base layer edits";c(L"STATIC",hint.c_str(),SS_CENTER,QHint,14,360,342,20);
     populateGames();syncEditor();syncQuick();
     ShowWindow(app.quick,SW_SHOW);SetForegroundWindow(app.quick);UpdateWindow(app.quick);refreshOverlay();
 }
@@ -1273,7 +1274,7 @@ bool init(HINSTANCE i,bool selfTest){
 int quickFixture(HINSTANCE instance){
     HWND h=CreateWindowExW(0,L"STATIC",L"BOER synthetic permitted fixture",WS_OVERLAPPEDWINDOW|WS_VISIBLE,40,40,850,560,nullptr,nullptr,instance,nullptr);if(!h)return 42;ShowWindow(h,SW_SHOW);SetForegroundWindow(h);MSG m{};while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}return 0;
 }
-int selfTest(){
+int selfTest(bool showQuick=false){
     wchar_t temp[MAX_PATH]{};GetTempPathW(MAX_PATH,temp);
     app.config=std::filesystem::path(temp)/(L"boer-crosshair-test-"+std::to_wstring(GetCurrentProcessId())+L".ini");
     std::error_code ec;std::filesystem::remove(app.config,ec);
@@ -1373,10 +1374,11 @@ int selfTest(){
     app.enabled=true;refreshOverlay();if(app.activeGame!=-1||app.quickRegistered)return 46;toggleQuick();if(app.quick)return 47;
     app.games.push_back({std::wstring(exe),L"Fixture",defaults(),0});
     refreshOverlay();if(app.activeGame!=1)return 48;
-    toggleQuick();if(!app.quick||app.quickTarget!=fixture)return 49;
+    if(!app.quickRegistered)return 106;SendMessageW(app.editor,WM_HOTKEY,HotkeyBase+8,MAKELPARAM(MOD_CONTROL,'E'));if(!app.quick||app.quickTarget!=fixture)return 49;
     SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QSlot+2,BN_CLICKED),0);if(app.selectedWeapon!=2)return 50;
     SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QNext,BN_CLICKED),0);if(!sameStyle(editing(),gallery()[app.quickPreset].style))return 51;
-    SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QPlus,BN_CLICKED),0);
+    const int beforeScale=editing().ringRadius;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QPlus,BN_CLICKED),0);if(editing().ringRadius<=beforeScale)return 107;
+    if(showQuick){const auto end=GetTickCount64()+12000;bool done=false;while(!done&&app.quick&&GetTickCount64()<end){MSG m{};while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){if(m.hwnd==app.quick&&m.message==WM_APP+77){done=true;break;}if(m.message!=WM_QUIT){TranslateMessage(&m);DispatchMessageW(&m);}}if(!done)Sleep(15);}if(!app.quick)return 108;}
     closeQuick(true);if(app.quick)return 52;
     SetForegroundWindow(app.editor);refreshOverlay();if(app.quickRegistered||IsWindowVisible(app.overlay))return 53;
     auto old=app.keys;SendMessageW(control(HotkeyBase+8),HKM_SETHOTKEY,old[0],0);applyKeys();if(app.keys!=old)return 54;
@@ -1387,10 +1389,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
     int argc=0;LPWSTR*argv=CommandLineToArgvW(GetCommandLineW(),&argc);
     bool fixture=argc>1&&wcscmp(argv[1],L"--quick-fixture")==0;
     bool self=argc>1&&wcscmp(argv[1],L"--self-test")==0;
-    bool benchmark=argc>1&&wcscmp(argv[1],L"--benchmark")==0;
+    bool benchmark=argc>1&&wcscmp(argv[1],L"--benchmark")==0;bool evidence=argc>1&&wcscmp(argv[1],L"--self-test-quick-evidence")==0;
     if(argv)LocalFree(argv);
     if(fixture)return quickFixture(instance);
-    if(self)return selfTest();
+    if(self||evidence)return selfTest(evidence);
     if(benchmark){
         app.benchmark=true;
         if(!init(instance,false))return 30;

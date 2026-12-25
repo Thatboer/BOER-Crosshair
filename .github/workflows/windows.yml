@@ -31,6 +31,9 @@ jobs:
           using System.Runtime.InteropServices;
           public static class EditorEvidence {
             [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls,string title);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint processId);
+            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
             [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
@@ -77,6 +80,21 @@ jobs:
               if($tab[1] -eq 'designer-compact' -or $tab[1] -eq 'designer-wide'){[EditorEvidence]::SetWindowPos($hwnd,[IntPtr]::Zero,$original.Left,$original.Top,($original.Right-$original.Left),($original.Bottom-$original.Top),0x14)|Out-Null}
             }
           } finally { if(!$p.HasExited){Stop-Process -Id $p.Id -Force} }
+          $p=Start-Process (Resolve-Path 'build/Release/BOER-Crosshair.exe') -ArgumentList '--self-test-quick-evidence' -PassThru
+          $quick=[IntPtr]::Zero
+          try {
+            for($i=0;$i -lt 100;$i++){Start-Sleep -Milliseconds 100;$p.Refresh();if($p.HasExited){throw "Quick test exited early: $($p.ExitCode)"};$candidate=[EditorEvidence]::FindWindow('BoerQuick','BOER  |  Quick editor');if($candidate -ne [IntPtr]::Zero){$owner=[uint32]0;[EditorEvidence]::GetWindowThreadProcessId($candidate,[ref]$owner)|Out-Null;if($owner -eq $p.Id){$quick=$candidate;break}}}
+            if($quick -eq [IntPtr]::Zero){throw 'Expected own quick editor window not found'}
+            $rect=New-Object EditorEvidence+RECT;if(![EditorEvidence]::GetWindowRect($quick,[ref]$rect)){throw 'Quick editor bounds unavailable'}
+            $bitmap=[System.Drawing.Bitmap]::new(($rect.Right-$rect.Left),($rect.Bottom-$rect.Top));$graphics=[System.Drawing.Graphics]::FromImage($bitmap);$dc=$graphics.GetHdc()
+            try{$captured=[EditorEvidence]::PrintWindow($quick,$dc,2)}finally{$graphics.ReleaseHdc($dc);$graphics.Dispose()}
+            if(!$captured){$bitmap.Dispose();throw 'Own quick editor capture unavailable'}
+            $colors=@{};for($y=8;$y -lt $bitmap.Height;$y+=13){for($x=8;$x -lt $bitmap.Width;$x+=13){$colors[$bitmap.GetPixel($x,$y).ToArgb()]=1}}
+            if($colors.Count -lt 8){$bitmap.Dispose();throw 'Quick editor capture appears blank'}
+            $bitmap.Save((Join-Path (Resolve-Path screenshots) 'quick-editor.png'),[System.Drawing.Imaging.ImageFormat]::Png);$bitmap.Dispose()
+            [EditorEvidence]::PostMessage($quick,0x804D,[IntPtr]::Zero,[IntPtr]::Zero)|Out-Null
+            if(!$p.WaitForExit(20000) -or $p.ExitCode -ne 0){throw 'Quick editor evidence test failed after capture'}
+          } finally {if(!$p.HasExited){Stop-Process -Id $p.Id -Force}}
       - uses: actions/upload-artifact@v4
         with:
           name: BOER-Crosshair-interface-evidence
