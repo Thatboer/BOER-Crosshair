@@ -26,7 +26,7 @@ constexpr UINT RefreshMsg=WM_APP+1, TrayMsg=WM_APP+2;
 constexpr const wchar_t* EditorTitle=L"BOER Crosshair 0.6.0 — BOER Studio";
 constexpr int IdGame=100,IdWeapon=101,IdAdd=102,IdRemove=103,IdEnable=104,IdSave=105,
     IdReset=106,IdExport=107,IdImport=108,IdColorChoose=109,IdOutlineChoose=110,
-    IdApplyKeys=111,IdBg=112,IdZoom=113,IdStatus=114,IdQuit=115,IdRename=116,IdDuplicate=117,IdGallery=118,IdProfileExport=119,IdProfileImport=120,IdOnboarding=121,IdPath=122,IdState=123,IdTabDesign=130,IdTabGallery=131,IdTabProfiles=132,IdTabKeys=133,IdSlotBase=140,IdPresetBase=150,IdDiscover=370,IdSaved=371,IdBrowsePrev=372,IdBrowseNext=373,IdSettingsLayer=374,IdSizeValue=375,IdXValue=376,IdYValue=377,IdInspectShape=378,IdInspectTransform=379,IdHeroTitle=380,IdHeroSub=381,IdHeroKicker=382,IdHeroCount=383,IdCanvasZoom=384,IdLayerBaseCard=385,IdLayerExtraCard=386,IdUndo=387,IdRedo=388,IdCanvasHint=389,IdGuides=390,IdCanvasCenter=391,IdBrowseSort=392,IdSavedSort=393,IdBrowseEmpty=394,IdSavedEmpty=395,IdDisplayInfo=396,IdBrandSubtitle=397,IdStatOriginal=398,IdStatSaved=399,IdStatFavorite=530,IdBrowseClear=531,IdSavedClear=532,IdSavedBrowseCTA=533,IdSavedCreateCTA=534,IdSettings=162,IdSearch=163,IdCategory=164,IdSavedSearch=165,IdSavedCategory=166,IdSavedPrev=167,IdSavedNext=168,IdSavedCount=169,IdBrowseCount=170,IdSaveDesign=171,IdLayer=172,IdLayerAdd=173,IdLayerRemove=174,IdLayerCopy=175,IdCenter=176,IdSizeDown=177,IdSizeUp=178,IdPosLeft=179,IdPosRight=180,IdPosUp=181,IdPosDown=182,IdSavedDelete=183,IdSavedRename=184,IdDiscoverCount=185,IdDiscoverBrowse=186,IdDiscoverDesign=187,IdDiscoverSaved=188,IdDiscoverRandom=189;
+    IdApplyKeys=111,IdBg=112,IdZoom=113,IdStatus=114,IdQuit=115,IdRename=116,IdDuplicate=117,IdGallery=118,IdProfileExport=119,IdProfileImport=120,IdOnboarding=121,IdPath=122,IdState=123,IdTabDesign=130,IdTabGallery=131,IdTabProfiles=132,IdTabKeys=133,IdSlotBase=140,IdPresetBase=150,IdDiscover=370,IdSaved=371,IdBrowsePrev=372,IdBrowseNext=373,IdSettingsLayer=374,IdSizeValue=375,IdXValue=376,IdYValue=377,IdInspectShape=378,IdInspectTransform=379,IdHeroTitle=380,IdHeroSub=381,IdHeroKicker=382,IdHeroCount=383,IdCanvasZoom=384,IdLayerBaseCard=385,IdLayerExtraCard=386,IdUndo=387,IdRedo=388,IdCanvasHint=389,IdGuides=390,IdCanvasCenter=391,IdBrowseSort=392,IdSavedSort=393,IdBrowseEmpty=394,IdSavedEmpty=395,IdDisplayInfo=396,IdBrandSubtitle=397,IdStatOriginal=398,IdStatSaved=399,IdStatFavorite=530,IdBrowseClear=531,IdSavedClear=532,IdSavedBrowseCTA=533,IdSavedCreateCTA=534,IdActiveDesign=535,IdBrowseEdit=536,IdSavedEdit=537,IdSettings=162,IdSearch=163,IdCategory=164,IdSavedSearch=165,IdSavedCategory=166,IdSavedPrev=167,IdSavedNext=168,IdSavedCount=169,IdBrowseCount=170,IdSaveDesign=171,IdLayer=172,IdLayerAdd=173,IdLayerRemove=174,IdLayerCopy=175,IdCenter=176,IdSizeDown=177,IdSizeUp=178,IdPosLeft=179,IdPosRight=180,IdPosUp=181,IdPosDown=182,IdSavedDelete=183,IdSavedRename=184,IdDiscoverCount=185,IdDiscoverBrowse=186,IdDiscoverDesign=187,IdDiscoverSaved=188,IdDiscoverRandom=189;
 constexpr int IdBrowseSaveBase=400,IdSavedCardBase=420,IdSavedStarBase=440,IdFeaturedBase=460;
 constexpr int NumericBase=200, FlagBase=220, ColorID=240,OutlineColorID=241,HotkeyBase=250,NumericSpinBase=300,SliderBase=350;
 constexpr std::array<int,10> Minimum{1,0,1,1,2,0,0,0,-200,-200};
@@ -313,7 +313,7 @@ void rememberSlot(int slot,int action=0){auto&g=app.games[app.selectedGame];auto
 void rememberEdit(int action=0){rememberSlot(app.selectedWeapon,action);}
 void clearCoalesce(){auto&h=app.games[app.selectedGame].history[app.selectedWeapon];h.lastAction=0;}
 void useDesign(const Reticle&r,const std::optional<Reticle>&extra={}){if(!sameStyle(baseEditing(),r)||!sameExtra(extraEditing(),extra))rememberEdit();baseEditing()=r;extraEditing()=extra;app.selectedLayer=0;app.dirty=true;}
-void syncCanvasControls(){if(!control(IdCanvasHint))return;const auto&r=editing();auto status=std::wstring(app.selectedLayer==1?L"Layer 2":L"Layer 1")+L" • X "+std::to_wstring(r.offsetX)+L" px  /  Y "+std::to_wstring(r.offsetY)+L" px  •  Drag or use arrow keys";SetWindowTextW(control(IdCanvasHint),status.c_str());SetWindowTextW(control(IdGuides),app.guides?L"Guides on":L"Guides off");if(control(IdXValue)){auto x=std::to_wstring(r.offsetX)+L" px",y=std::to_wstring(r.offsetY)+L" px";SetWindowTextW(control(IdXValue),x.c_str());SetWindowTextW(control(IdYValue),y.c_str());}EnableWindow(control(IdLayerExtraCard),extraEditing().has_value());SetWindowTextW(control(IdLayerExtraCard),extraEditing()?L"Layer 2 · Overlay":L"Layer 2 · Empty");InvalidateRect(control(IdLayerBaseCard),nullptr,FALSE);InvalidateRect(control(IdLayerExtraCard),nullptr,FALSE);refreshHistoryButtons();}
+void syncCanvasControls(){if(!control(IdCanvasHint))return;if(control(IdActiveDesign))InvalidateRect(control(IdActiveDesign),nullptr,FALSE);const auto&r=editing();auto status=std::wstring(app.selectedLayer==1?L"Layer 2":L"Layer 1")+L" • X "+std::to_wstring(r.offsetX)+L" px  /  Y "+std::to_wstring(r.offsetY)+L" px  •  Drag or use arrow keys";SetWindowTextW(control(IdCanvasHint),status.c_str());SetWindowTextW(control(IdGuides),app.guides?L"Guides on":L"Guides off");if(control(IdXValue)){auto x=std::to_wstring(r.offsetX)+L" px",y=std::to_wstring(r.offsetY)+L" px";SetWindowTextW(control(IdXValue),x.c_str());SetWindowTextW(control(IdYValue),y.c_str());}EnableWindow(control(IdLayerExtraCard),extraEditing().has_value());SetWindowTextW(control(IdLayerExtraCard),extraEditing()?L"Layer 2 · Overlay":L"Layer 2 · Empty");InvalidateRect(control(IdLayerBaseCard),nullptr,FALSE);InvalidateRect(control(IdLayerExtraCard),nullptr,FALSE);refreshHistoryButtons();}
 void invalidateButtons(){for(int i=IdSlotBase;i<IdSlotBase+WeaponCount;++i)if(control(i))InvalidateRect(control(i),nullptr,FALSE);if(control(IdState))SetWindowTextW(control(IdState),app.enabled?L"ARMED • approved apps only":L"PAUSED • preview only");if(control(IdEnable)){SetWindowTextW(control(IdEnable),app.enabled?L"Overlay on · Pause":L"Overlay paused · Enable");InvalidateRect(control(IdEnable),nullptr,FALSE);}}
 void syncEditor(){
     app.loading=true;
@@ -800,6 +800,7 @@ void addControls(){
     button(L"Designer",18,334,153,43,IdTabDesign);button(L"App profiles",18,383,153,43,IdTabProfiles);button(L"Keybinds",18,432,153,43,IdTabKeys);
     label(L"SYSTEM",26,503,145,21,app.smallFont);
     button(L"Settings",18,532,153,43,IdSettings);button(L"Quick start",18,581,153,43,IdOnboarding);
+    button(L"Current reticle · Edit",18,636,153,60,IdActiveDesign);
     label(L"v0.6 PREVIEW",26,706,145,23,app.smallFont);
     label(L"APPLICATION",202,18,330,20,app.smallFont);
     combo(IdGame,202,42,330);make(L"STATIC",L"",SS_PATHELLIPSIS,202,76,330,18,IdPath,0,app.smallFont);
@@ -848,7 +849,7 @@ void addControls(){
     make(L"STATIC",L"",SS_LEFT,202,200,1038,22,IdBrowseCount,0,app.smallFont);
     for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;button(L"",x,y,253,119,IdPresetBase+i);button(L"+ Save to library",x,y+121,253,25,IdBrowseSaveBase+i);}
     make(L"STATIC",L"No presets match. Try a different name or collection.",SS_CENTER|SS_NOPREFIX,350,358,745,36,IdBrowseEmpty,0,app.font);button(L"Clear search & filters",580,408,280,42,IdBrowseClear);
-    button(L"Previous page",202,690,163,28,IdBrowsePrev);button(L"Next page",375,690,163,28,IdBrowseNext);button(L"Featured gallery",1032,690,212,28,IdGallery);
+    button(L"Previous page",202,690,163,28,IdBrowsePrev);button(L"Next page",375,690,163,28,IdBrowseNext);button(L"Edit current reticle",812,690,210,28,IdBrowseEdit);button(L"Featured gallery",1032,690,212,28,IdGallery);
     app.buildingPage=2;
     label(L"Application profiles",202,111,1040,39,app.heading);
     label(L"Choose an exact executable only if its publisher and mode permit overlays.",204,164,1020,28);
@@ -874,10 +875,10 @@ void addControls(){
     label(L"Discover",202,111,1040,39,app.heading);
     make(L"STATIC",L"BOER STUDIO  /  YOUR SPACE",SS_LEFT|SS_NOPREFIX,230,164,975,24,IdHeroKicker,0,app.smallFont);
     make(L"STATIC",L"Make your crosshair yours.",SS_LEFT|SS_NOPREFIX,230,197,975,42,IdHeroTitle,0,app.heading);
-    make(L"STATIC",L"Design from scratch or explore our original collection. Every detail stays yours.",SS_LEFT|SS_NOPREFIX,230,244,975,30,IdHeroSub);
-    make(L"STATIC",L"24",SS_LEFT,244,270,282,40,IdStatOriginal,0,app.heading);label(L"ORIGINAL PRESETS",244,315,282,22,app.smallFont);
-    make(L"STATIC",L"0",SS_LEFT,570,270,282,40,IdStatSaved,0,app.heading);label(L"SAVED LOCALLY",570,315,282,22,app.smallFont);
-    make(L"STATIC",L"0",SS_LEFT,896,270,282,40,IdStatFavorite,0,app.heading);label(L"FAVORITES",896,315,282,22,app.smallFont);
+    make(L"STATIC",L"Design from scratch or explore our original collection. Every detail stays yours.",SS_LEFT|SS_NOPREFIX,230,240,975,22,IdHeroSub);
+    make(L"STATIC",L"24",SS_LEFT,244,274,266,35,IdStatOriginal,0,app.heading);label(L"ORIGINAL PRESETS",244,314,266,21,app.smallFont);
+    make(L"STATIC",L"0",SS_LEFT,570,274,266,35,IdStatSaved,0,app.heading);label(L"SAVED LOCALLY",570,314,266,21,app.smallFont);
+    make(L"STATIC",L"0",SS_LEFT,896,274,266,35,IdStatFavorite,0,app.heading);label(L"FAVORITES",896,314,266,21,app.smallFont);
     button(L"Browse designs",202,382,253,44,IdDiscoverBrowse);button(L"Open designer",465,382,253,44,IdDiscoverDesign);button(L"Your saved designs",728,382,253,44,IdDiscoverSaved);button(L"Try a random preset",991,382,253,44,IdDiscoverRandom);
     label(L"FEATURED ORIGINALS",204,452,1038,24,app.smallFont);
     for(int i=0;i<4;++i)button(gallery()[std::array<int,4>{0,1,3,6}[i]].name,202+i*263,486,253,182,IdFeaturedBase+i);
@@ -889,7 +890,7 @@ void addControls(){
     for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;button(L"",x,y,253,119,IdSavedCardBase+i);button(L"",x,y+121,253,25,IdSavedStarBase+i);}
     make(L"STATIC",L"Your collection starts here. Save a preset or create your own.",SS_CENTER|SS_NOPREFIX,350,358,745,36,IdSavedEmpty,0,app.font);button(L"Clear search & filters",580,408,280,42,IdSavedClear);button(L"Browse original presets",454,408,252,42,IdSavedBrowseCTA);button(L"Create a new design",722,408,252,42,IdSavedCreateCTA);
     button(L"Previous page",202,690,163,28,IdSavedPrev);button(L"Next page",375,690,163,28,IdSavedNext);
-    button(L"Rename selected",812,690,207,28,IdSavedRename);button(L"Delete selected",1029,690,215,28,IdSavedDelete);
+    button(L"Edit current reticle",548,690,254,28,IdSavedEdit);button(L"Rename selected",812,690,207,28,IdSavedRename);button(L"Delete selected",1029,690,215,28,IdSavedDelete);
     app.buildingPage=6;
     label(L"Settings",202,111,1040,39,app.heading);
     label(L"DISPLAY",204,169,1010,25,app.smallFont);
@@ -960,7 +961,13 @@ void drawLayerCard(const DRAWITEMSTRUCT&d,int index){
 LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     int state=SaveDC(d.hDC);auto font=reinterpret_cast<HFONT>(SendMessageW(d.hwndItem,WM_GETFONT,0,0));if(font)SelectObject(d.hDC,font);
     const int id=static_cast<int>(d.CtlID);RECT r=d.rcItem;
-    if(id==IdLayerBaseCard||id==IdLayerExtraCard){drawLayerCard(d,id==IdLayerBaseCard?0:1);}
+    if(id==IdActiveDesign){
+        FillRect(d.hDC,&r,app.rail);bool hover=app.hovered==d.hwndItem;
+        rounded(d.hDC,r,hover?RGB(47,40,68):Panel,hover?Accent:Edge,px(10));
+        int side=std::max(13,static_cast<int>(r.bottom-r.top-px(12)));RECT icon{r.left+px(6),r.top+px(6),r.left+px(6)+side,r.top+px(6)+side};rounded(d.hDC,icon,RGB(24,24,35),Edge,px(6));
+        auto pixels=renderLayers(baseEditing(),extraEditing(),160,160);for(auto&p:pixels)p=blend(p,0x181823);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=160;bi.bmiHeader.biHeight=-160;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(d.hDC,COLORONCOLOR);StretchDIBits(d.hDC,icon.left+2,icon.top+2,side-4,side-4,0,0,160,160,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
+        RECT t{icon.right+px(6),r.top+px(6),r.right-px(3),(r.top+r.bottom)/2+px(1)};SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,Ink);auto old=SelectObject(d.hDC,app.smallFont);DrawTextW(d.hDC,L"CURRENT",-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);t.top=t.bottom;t.bottom=r.bottom-px(3);SetTextColor(d.hDC,Accent);DrawTextW(d.hDC,L"Edit design",-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(d.hDC,old);
+    }else if(id==IdLayerBaseCard||id==IdLayerExtraCard){drawLayerCard(d,id==IdLayerBaseCard?0:1);}
     else if(id>=IdPresetBase&&id<IdPresetBase+12){
         int i=app.browseMap[id-IdPresetBase];if(i>=0&&i<static_cast<int>(gallery().size())){auto p=gallery()[i];drawDesignCard(d,p.name,p.style,{},sameStyle(baseEditing(),p.style)&&!extraEditing());}
     }else if(id>=IdSavedCardBase&&id<IdSavedCardBase+12){
@@ -1155,7 +1162,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(id>=FlagBase&&id<FlagBase+6&&code==BN_CLICKED){readEditor(id);clearCoalesce();return 0;}
         switch(id){
             case IdDiscoverBrowse:showPage(1);return 0;
-            case IdDiscoverDesign:showPage(0);return 0;
+            case IdActiveDesign:case IdBrowseEdit:case IdSavedEdit:case IdDiscoverDesign:showPage(0);return 0;
             case IdDiscoverSaved:showPage(5);return 0;
             case IdDiscoverRandom:useDesign(gallery()[static_cast<std::size_t>(GetTickCount64()%gallery().size())].style);syncEditor();refreshOverlay();showPage(0);return 0;
             case IdSaveDesign:storeDesign(L"My design",baseEditing(),extraEditing(),false,true);return 0;
@@ -1269,6 +1276,8 @@ int selfTest(){
     if((ex&(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE))!=(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE))return 12;
     if(SendMessageW(app.overlay,WM_NCHITTEST,0,0)!=HTTRANSPARENT||SendMessageW(app.overlay,WM_MOUSEACTIVATE,0,0)!=MA_NOACTIVATE)return 13;
     if(gallery().size()!=24)return 67;
+    if(!control(IdActiveDesign)||!control(IdBrowseEdit)||!control(IdSavedEdit))return 97;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdActiveDesign,BN_CLICKED),0);if(app.page!=0)return 98;
     if(shortcutText(DefaultKeys[8])!=L"Ctrl + E")return 73;
     if(!control(IdGame)||!control(IdWeapon)||!control(IdEnable)||!control(IdSave)||!control(IdGallery)||!control(IdRename)||!control(IdDuplicate)||!control(IdProfileImport))return 14;
     RenameState ns{L"Test profile"};HWND rename=CreateDialogParamW(app.instance,MAKEINTRESOURCEW(100),app.editor,renameProc,reinterpret_cast<LPARAM>(&ns));
