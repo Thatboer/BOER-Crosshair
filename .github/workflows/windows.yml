@@ -34,6 +34,7 @@ jobs:
             [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls,string title);
             [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint processId);
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd,int cmd);
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
             [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
@@ -50,18 +51,19 @@ jobs:
             $hwnd=$p.MainWindowHandle
             if($hwnd -eq [IntPtr]::Zero){throw 'No editor window available in CI desktop'}
             New-Item -ItemType Directory -Path screenshots -Force | Out-Null
-            foreach($tab in @(@(370,'discover'),@(371,'saved-empty'),@(131,'browse'),@(131,'browse-empty'),@(371,'saved'),@(370,'discover-filled'),@(130,'design'),@(130,'transform'),@(130,'designer-compact'),@(130,'designer-wide'),@(132,'profiles'),@(133,'keybinds'),@(162,'settings'))){
+            foreach($tab in @(@(370,'discover'),@(371,'saved-empty'),@(131,'browse'),@(131,'browse-compact'),@(131,'browse-empty'),@(371,'saved'),@(370,'discover-filled'),@(130,'design'),@(130,'transform'),@(130,'designer-compact'),@(130,'designer-wide'),@(130,'designer-maximized'),@(132,'profiles'),@(133,'keybinds'),@(162,'settings'))){
               [EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]$tab[0],[IntPtr]::Zero) | Out-Null
               if($tab[1] -eq 'browse'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]400,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]401,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]402,[IntPtr]::Zero) | Out-Null}
               if($tab[1] -eq 'browse-empty'){[EditorEvidence]::SendText([EditorEvidence]::GetDlgItem($hwnd,163),0xC,[IntPtr]::Zero,'zz-no-matching-preset')|Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr](163+0x3000000),[EditorEvidence]::GetDlgItem($hwnd,163))|Out-Null}
               if($tab[1] -eq 'design'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]173,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]378,[IntPtr]::Zero) | Out-Null}
               if($tab[1] -eq 'transform'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]379,[IntPtr]::Zero) | Out-Null}
-              if($tab[1] -eq 'designer-compact' -or $tab[1] -eq 'designer-wide'){
+              if($tab[1] -eq 'designer-compact' -or $tab[1] -eq 'designer-wide' -or $tab[1] -eq 'browse-compact'){
                 $original=New-Object EditorEvidence+RECT;[EditorEvidence]::GetWindowRect($hwnd,[ref]$original)|Out-Null
                 $w=if($tab[1] -eq 'designer-wide'){1400}else{850};$h=if($tab[1] -eq 'designer-wide'){900}else{620}
                 [EditorEvidence]::SetWindowPos($hwnd,[IntPtr]::Zero,$original.Left,$original.Top,$w,$h,0x14)|Out-Null
                 [EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]378,[IntPtr]::Zero)|Out-Null
               }
+              if($tab[1] -eq 'designer-maximized'){[EditorEvidence]::ShowWindow($hwnd,3)|Out-Null}
               [EditorEvidence]::RedrawWindow($hwnd,[IntPtr]::Zero,[IntPtr]::Zero,0x185)|Out-Null
               Start-Sleep -Milliseconds 220
               $rect=New-Object EditorEvidence+RECT
@@ -77,7 +79,8 @@ jobs:
               $bitmap.Save((Join-Path (Resolve-Path screenshots) "$($tab[1]).png"),[System.Drawing.Imaging.ImageFormat]::Png)
               $bitmap.Dispose()
               if($tab[1] -eq 'browse-empty'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]531,[IntPtr]::Zero)|Out-Null}
-              if($tab[1] -eq 'designer-compact' -or $tab[1] -eq 'designer-wide'){[EditorEvidence]::SetWindowPos($hwnd,[IntPtr]::Zero,$original.Left,$original.Top,($original.Right-$original.Left),($original.Bottom-$original.Top),0x14)|Out-Null}
+              if($tab[1] -eq 'designer-maximized'){[EditorEvidence]::ShowWindow($hwnd,9)|Out-Null}
+              if($tab[1] -eq 'designer-compact' -or $tab[1] -eq 'designer-wide' -or $tab[1] -eq 'browse-compact'){[EditorEvidence]::SetWindowPos($hwnd,[IntPtr]::Zero,$original.Left,$original.Top,($original.Right-$original.Left),($original.Bottom-$original.Top),0x14)|Out-Null}
             }
           } finally { if(!$p.HasExited){Stop-Process -Id $p.Id -Force} }
           $p=Start-Process (Resolve-Path 'build/Release/BOER-Crosshair.exe') -ArgumentList '--self-test-quick-evidence' -PassThru
@@ -175,7 +178,7 @@ jobs:
           $actual = (Get-FileHash $source -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($expected -ne $actual) { throw 'CI artifact checksum mismatch' }
           $notes = @(
-            'v0.6 native studio preview with searchable local gallery and two independently editable layers. This does not replace the v0.2 release under signing review. Standalone Windows x64 application. Download only BOER-Crosshair.exe; no extraction or installation required.',
+            'v0.7 native studio preview with searchable local gallery and two independently editable layers. This does not replace the v0.2 release under signing review. Standalone Windows x64 application. Download only BOER-Crosshair.exe; no extraction or installation required.',
             '',
             'Unsigned development build. Smart App Control may block unsigned executables. Do not disable security features; use a future trusted-signed release when available.',
             '',
@@ -183,15 +186,15 @@ jobs:
             "Source commit: $env:GITHUB_SHA",
             "CI evidence: https://github.com/$repo/actions/runs/$env:GITHUB_RUN_ID",
             '',
-            'Automated Windows tests passed (renderer, profile validation, native controls, design slider, tabs, inline preset gallery, slot selection, local search/save/favorites, dual-layer compositing and persistence, native resize and inspector tabs, direct layer drag/nudge and undo/redo, sorted local gallery, permitted-window quick editor, synthetic layered-window placement and clipping).',
+            'Automated Windows tests passed (renderer, profile validation, native controls, design slider, tabs, inline preset gallery, slot selection, local search/save/favorites, dual-layer compositing and persistence, native resize and inspector tabs, direct layer drag/nudge and undo/redo, sorted local gallery, keyboard navigation, precise position validation and undo, context corner actions, permitted-window quick editor with real hotkey and size/color/opacity checks, synthetic layered-window placement and clipping).',
             '',
             'Idle measurement:'
           ) + (Get-Content verified/MEASUREMENTS.txt)
           $notes | Set-Content -Encoding utf8 release-notes.md
           gh release view $tag --repo $repo --json tagName 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag $source --repo $repo --target $env:GITHUB_SHA --title "BOER Crosshair v0.6 | Development preview $env:GITHUB_RUN_NUMBER" --notes-file release-notes.md --prerelease --latest=false
-            if ($LASTEXITCODE -ne 0) { throw 'Private release creation failed' }
+            gh release create $tag $source --repo $repo --target $env:GITHUB_SHA --title "BOER Crosshair v0.7 | Development preview $env:GITHUB_RUN_NUMBER" --notes-file release-notes.md --prerelease --latest=false
+            if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           }
           $info = gh release view $tag --repo $repo --json assets,url,tagName | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or @($info.assets).Count -ne 1 -or $info.assets[0].name -ne 'BOER-Crosshair.exe') {
