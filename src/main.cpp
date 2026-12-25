@@ -610,7 +610,7 @@ void layoutToClient(HWND h){
     }
     if(group)EndDeferWindowPos(group);
     for(int id:{IdGame,IdWeapon,IdBg,IdZoom,IdLayer,IdCategory,IdSavedCategory,IdBrowseSort,IdSavedSort})if(control(id)){SendMessageW(control(id),CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),pxY(28));SendMessageW(control(id),CB_SETITEMHEIGHT,0,pxY(26));}
-    if(control(IdSaved)){bool compact=app.layoutX<70;SetWindowTextW(control(IdSaved),compact?L"Saved":L"Saved designs");SetWindowTextW(control(IdTabProfiles),compact?L"Profiles":L"App profiles");SetWindowTextW(control(IdSlotBase+1),compact?L"Rifle":Weapons[1]);SetWindowTextW(control(IdBrandSubtitle),compact?L"CROSSHAIR":L"CROSSHAIR STUDIO");SetWindowTextW(control(IdSaveDesign),compact?L"Save":L"Save design");}updateDisplayInfo(h);InvalidateRect(h,nullptr,TRUE);if(app.preview)InvalidateRect(app.preview,nullptr,FALSE);
+    if(control(IdSaved)){bool compact=app.layoutX<70;SetWindowTextW(control(IdSaved),compact?L"Saved":L"Saved designs");SetWindowTextW(control(IdTabProfiles),compact?L"Profiles":L"App profiles");SetWindowTextW(control(IdSlotBase+1),compact?L"Rifle":Weapons[1]);SetWindowTextW(control(IdSaveDesign),compact?L"Save":L"Save design");}updateDisplayInfo(h);InvalidateRect(h,nullptr,TRUE);if(app.preview)InvalidateRect(app.preview,nullptr,FALSE);
 }
 void applyLayout(HWND h,const RECT* suggested=nullptr){
     RECT original{};GetWindowRect(h,&original);
@@ -799,7 +799,7 @@ void searchBox(int id,int x,int y,int w,const wchar_t*hint){
 }
 void addControls(){
     app.loading=true;
-    label(L"BOER",54,18,116,39,app.heading);make(L"STATIC",L"CROSSHAIR STUDIO",SS_LEFT|SS_NOPREFIX,24,59,155,22,IdBrandSubtitle,0,app.smallFont);
+    // The brand lockup is drawn as one aligned vector/text group in the editor paint path.
     label(L"LIBRARY",26,107,145,20,app.smallFont);
     button(L"Discover",18,135,153,43,IdDiscover);button(L"Browse",18,184,153,43,IdTabGallery);button(L"Saved designs",18,233,153,43,IdSaved);
     label(L"WORKSPACE",26,305,145,21,app.smallFont);
@@ -810,11 +810,11 @@ void addControls(){
     label(L"v0.7 PREVIEW",26,706,145,23,app.smallFont);
     label(L"APPLICATION",202,18,330,20,app.smallFont);
     combo(IdGame,202,42,330);make(L"STATIC",L"",SS_PATHELLIPSIS,202,76,330,18,IdPath,0,app.smallFont);
-    label(L"WEAPON SLOT",553,18,370,20,app.smallFont);
+    label(L"WEAPON SLOT",552,18,370,20,app.smallFont);
     combo(IdWeapon,552,42,370);for(auto t:Weapons)SendMessageW(control(IdWeapon),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));ShowWindow(control(IdWeapon),SW_HIDE);
-    for(int i=0;i<WeaponCount;++i)button(Weapons[i],552+i*94,41,89,32,IdSlotBase+i);
-    make(L"STATIC",L"PAUSED • preview only",SS_LEFT,948,19,300,20,IdState,0,app.smallFont);
-    button(L"Overlay paused · Enable",948,43,300,38,IdEnable);
+    for(int i=0;i<WeaponCount;++i)button(Weapons[i],552+i*94,42,89,32,IdSlotBase+i);
+    make(L"STATIC",L"PAUSED • preview only",SS_LEFT,948,18,300,20,IdState,0,app.smallFont);
+    button(L"Overlay paused · Enable",948,42,300,32,IdEnable);
     app.buildingPage=0;
     label(L"Designer",202,111,280,39,app.heading);
     button(L"Undo",486,114,116,34,IdUndo);button(L"Redo",612,114,120,34,IdRedo);
@@ -823,7 +823,7 @@ void addControls(){
     combo(IdBg,202,537,156);for(auto t:{L"Dark grid",L"Light",L"Neutral gray"})SendMessageW(control(IdBg),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
     SendMessageW(control(IdBg),CB_SETCURSEL,app.background,0);
     combo(IdZoom,368,537,125);for(auto t:{L"Actual 1×",L"Zoom 2×",L"Zoom 3×",L"Zoom 4×",L"Zoom 5×",L"Zoom 6×"})SendMessageW(control(IdZoom),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));SendMessageW(control(IdZoom),CB_SETCURSEL,app.zoom-1,0);
-    button(L"Guides on",503,535,110,31,IdGuides);button(L"Save design",623,535,109,31,IdSaveDesign);
+    button(L"Guides on",503,537,110,28,IdGuides);button(L"Save design",623,537,109,28,IdSaveDesign);
     make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,204,577,526,22,IdCanvasHint,0,app.smallFont);
     label(L"LAYERS",204,607,530,20,app.smallFont);
     app.buildingPage=-1;combo(IdLayer,202,650,250);ShowWindow(control(IdLayer),SW_HIDE);app.buildingPage=0;
@@ -903,7 +903,7 @@ void addControls(){
     label(L"Windowed / borderless native overlay",204,208,1010,32);make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,204,270,1025,20,IdDisplayInfo,0,app.smallFont);
     label(L"Tracks only an explicitly approved foreground app. Exclusive fullscreen is not supported.",204,242,1000,24,app.smallFont);
     make(L"STATIC",L"POSITION & SIZE / Layer 1",SS_LEFT|SS_NOPREFIX,204,316,1010,25,IdSettingsLayer,0,app.smallFont);
-    label(L"Scale geometry",204,357,300,30);button(L"Smaller",560,350,136,38,IdSizeDown);button(L"Larger",706,350,136,38,IdSizeUp);make(L"STATIC",L"",SS_LEFT,860,359,380,28,IdSizeValue);
+    label(L"Scale geometry",204,357,300,30);button(L"Smaller",480,350,110,38,IdSizeDown);button(L"Larger",610,350,110,38,IdSizeUp);make(L"STATIC",L"",SS_LEFT,740,359,500,28,IdSizeValue);
     label(L"Position X",204,409,300,30);button(L"Move left one pixel",480,402,110,38,IdPosLeft);button(L"Move right one pixel",610,402,110,38,IdPosRight);make(L"EDIT",L"0",WS_TABSTOP|ES_AUTOHSCROLL|ES_RIGHT,740,402,100,38,IdPreciseX,WS_EX_CLIENTEDGE);make(L"STATIC",L"",SS_LEFT,860,411,380,28,IdXValue);SendMessageW(control(IdPreciseX),EM_SETLIMITTEXT,5,0);
     label(L"Position Y",204,461,300,30);button(L"Move up one pixel",480,454,110,38,IdPosUp);button(L"Move down one pixel",610,454,110,38,IdPosDown);make(L"EDIT",L"0",WS_TABSTOP|ES_AUTOHSCROLL|ES_RIGHT,740,454,100,38,IdPreciseY,WS_EX_CLIENTEDGE);make(L"STATIC",L"",SS_LEFT,860,463,380,28,IdYValue);SendMessageW(control(IdPreciseY),EM_SETLIMITTEXT,5,0);
     button(L"Center selected layer",480,508,240,38,IdCenter);button(L"Apply X / Y",740,508,170,38,IdApplyPosition);label(L"−200 to 200 px",930,518,280,24,app.smallFont);
@@ -1124,7 +1124,10 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_PAINT:{PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);int saved=SaveDC(dc);SetViewportOrgEx(dc,app.originX,app.originY,nullptr);
         RECT rail=layoutRect(0,0,183,BaseHeight),head=layoutRect(183,0,BaseWidth,100),foot=layoutRect(183,731,BaseWidth,BaseHeight);FillRect(dc,&rail,app.rail);FillRect(dc,&head,app.header);FillRect(dc,&foot,app.header);
         HBRUSH edge=CreateSolidBrush(Edge);RECT vertical=layoutRect(182,0,184,BaseHeight),top=layoutRect(183,98,BaseWidth,100),bar=layoutRect(183,730,BaseWidth,732);FillRect(dc,&vertical,edge);FillRect(dc,&top,edge);FillRect(dc,&bar,edge);DeleteObject(edge);
-        int cx=pxX(36),cy=pxY(36),k=px(8),radius=px(12);RECT logo{cx-radius,cy-radius,cx+radius,cy+radius};rounded(dc,logo,RGB(66,42,115),Accent,px(7));HPEN pen=CreatePen(PS_SOLID,std::max(1,px(2)),Accent);auto old=SelectObject(dc,pen);MoveToEx(dc,cx-k,cy,nullptr);LineTo(dc,cx-px(2),cy);MoveToEx(dc,cx+px(2),cy,nullptr);LineTo(dc,cx+k,cy);MoveToEx(dc,cx,cy-k,nullptr);LineTo(dc,cx,cy-px(2));MoveToEx(dc,cx,cy+px(2),nullptr);LineTo(dc,cx,cy+k);SelectObject(dc,old);DeleteObject(pen);
+        RECT brand=layoutRect(18,14,171,88);int logoSize=std::max(24,px(37)),lx=brand.left,ly=(brand.top+brand.bottom-logoSize)/2;
+        RECT mark{lx,ly,lx+logoSize,ly+logoSize};rounded(dc,mark,RGB(37,32,53),RGB(37,32,53),px(9));int iconSize=logoSize-std::max(4,px(7));boer_icons::draw(dc,Icon::Crosshair,lx+(logoSize-iconSize)/2,ly+(logoSize-iconSize)/2,iconSize,Accent);
+        RECT title{mark.right+std::max(6,px(9)),brand.top+pxY(8),brand.right,brand.top+pxY(42)};RECT sub{title.left,title.bottom-pxY(1),brand.right,brand.bottom-pxY(7)};
+        SetBkMode(dc,TRANSPARENT);auto brandOld=SelectObject(dc,app.heading);SetTextColor(dc,Ink);DrawTextW(dc,L"BOER",-1,&title,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(dc,app.font);SetTextColor(dc,Muted);DrawTextW(dc,L"Crosshair",-1,&sub,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(dc,brandOld);
         if(app.page==0){RECT props=layoutRect(744,114,1260,711);rounded(dc,props,Panel,Edge,px(14));}
         else if(app.page==4){RECT hero=layoutRect(202,153,1245,368);rounded(dc,hero,Panel,RGB(80,65,112),px(16));for(int i=0;i<3;++i){RECT stat=layoutRect(230+i*326,264,540+i*326,346);rounded(dc,stat,Field,Edge,px(10));}RECT accent=layoutRect(202,174,207,348);HBRUSH b=CreateSolidBrush(Accent);FillRect(dc,&accent,b);DeleteObject(b);}
         else if(app.page==2||app.page==6){RECT first=layoutRect(194,156,1253,app.page==2?336:290),second=layoutRect(194,app.page==2?347:302,1253,567);rounded(dc,first,Panel,Edge,px(14));rounded(dc,second,Panel,Edge,px(14));}
