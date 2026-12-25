@@ -464,13 +464,14 @@ void chooseColor(bool outline){
 }
 std::wstring styleFileSection(int n){return L"Weapon"+std::to_wstring(n);}
 bool exportStyles(const std::filesystem::path& destination,bool wholeProfile){
-    auto temporary=tempSibling(destination);ensureUnicodeIni(temporary);
+    std::filesystem::path temporary;try{temporary=tempSibling(destination);ensureUnicodeIni(temporary);
     bool ok=iniWrite(temporary,L"BOER",L"Version",2)&&iniWrite(temporary,L"BOER",L"Kind",wholeProfile?L"Profile":L"Reticle");
     if(wholeProfile){
         for(int w=0;w<WeaponCount;++w){auto section=styleFileSection(w);ok=writeStyle(temporary,section,app.games[app.selectedGame].styles[w])&&writeExtra(temporary,section,app.games[app.selectedGame].extra[w])&&ok;}
     }else ok=writeStyle(temporary,L"Reticle",baseEditing())&&writeExtra(temporary,L"Reticle",extraEditing())&&ok;
     if(ok&&commitIni(temporary,destination))return true;
-    DeleteFileW(temporary.c_str());return false;
+    }catch(...){/* Invalid or inaccessible destination: keep prior file intact. */}
+    if(!temporary.empty())DeleteFileW(temporary.c_str());return false;
 }
 struct StyleBundle{
     std::array<Reticle,WeaponCount> styles;
@@ -855,7 +856,7 @@ void addControls(){
     make(L"STATIC",L"",SS_LEFT,202,200,1038,22,IdBrowseCount,0,app.smallFont);
     for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;make(L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x,y,253,143,IdPresetBase+i);make(L"BUTTON",L"Save",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x+161,y+7,85,29,IdBrowseSaveBase+i);}
     make(L"STATIC",L"No presets match. Try a different name or collection.",SS_CENTER|SS_NOPREFIX,350,358,745,36,IdBrowseEmpty,0,app.font);button(L"Clear search & filters",580,408,280,42,IdBrowseClear);
-    button(L"Previous page",202,690,163,28,IdBrowsePrev);button(L"Next page",375,690,163,28,IdBrowseNext);button(L"Edit current reticle",812,690,210,28,IdBrowseEdit);button(L"Featured gallery",1032,690,212,28,IdGallery);
+    button(L"Previous page",202,690,163,28,IdBrowsePrev);button(L"Next page",375,690,163,28,IdBrowseNext);button(L"Edit current reticle",812,690,210,28,IdBrowseEdit);button(L"Featured designs",1032,690,212,28,IdGallery);
     app.buildingPage=2;
     label(L"Application profiles",202,111,1040,39,app.heading);
     label(L"Choose an exact executable only if its publisher and mode permit overlays.",204,164,1020,28);
@@ -869,7 +870,7 @@ void addControls(){
     app.buildingPage=3;
     label(L"Keybinds",202,111,1040,39,app.heading);
     label(L"Choose a key combination, then Apply. Conflicts restore the last working set.",204,163,1030,30);
-    label(L"Action",204,220,500,28,app.smallFont);label(L"Keyboard shortcut",735,220,509,28,app.smallFont);
+    label(L"Action",204,220,500,28,app.smallFont);make(L"STATIC",L"Keyboard shortcut",SS_CENTER|SS_NOPREFIX,735,220,509,28,0,0,app.smallFont);
     for(int i=0;i<KeyCount;++i){
         int y=255+i*43;label(HotkeyLabels[i],204,y+6,500);
         make(HOTKEY_CLASSW,L"",WS_TABSTOP,735,y,509,32,HotkeyBase+i,WS_EX_CLIENTEDGE);
@@ -962,7 +963,7 @@ void drawIconLabel(HDC dc,RECT r,const std::wstring&title,Icon icon,COLORREF sha
     if(icon!=Icon::None&&textSize.cx+size+gap<=available){int x=r.left+(available-textSize.cx-size-gap)/2;boer_icons::draw(dc,icon,x,(r.top+r.bottom-size)/2,size,shade);r.left=x+size+gap;r.right=r.left+textSize.cx+1;}
     DrawTextW(dc,title.c_str(),-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
 }
-Icon editorActionIcon(int id){switch(id){case IdUndo:return Icon::Undo2;case IdRedo:return Icon::Redo2;case IdSave:case IdSaveDesign:return Icon::Save;case IdQuit:return Icon::LogOut;case IdOnboarding:return Icon::CircleHelp;case IdLayerAdd:return Icon::Plus;case IdLayerCopy:return Icon::Copy;case IdLayerRemove:return Icon::Trash2;case IdCanvasCenter:return Icon::Crosshair;case IdAdd:return Icon::Plus;case IdRemove:return Icon::Trash2;case IdRename:case IdSavedRename:return Icon::SquarePen;case IdDuplicate:return Icon::Copy;case IdExport:case IdProfileExport:return Icon::Upload;case IdImport:case IdProfileImport:return Icon::Download;case IdSavedDelete:return Icon::Trash2;case IdDiscoverBrowse:return Icon::LayoutGrid;case IdDiscoverDesign:return Icon::PenTool;case IdDiscoverSaved:return Icon::Bookmark;case IdDiscoverRandom:return Icon::Shuffle;case IdBrowseClear:case IdSavedClear:return Icon::X;case IdSavedBrowseCTA:return Icon::Search;case IdSavedCreateCTA:return Icon::Plus;case IdApplyKeys:case IdApplyPosition:return Icon::Check;case IdCenter:return Icon::Crosshair;case IdReset:return Icon::Undo2;case IdGuides:return Icon::Scan;case IdInspectShape:return Icon::LayoutGrid;case IdInspectTransform:return Icon::Move;case IdSizeDown:return Icon::Minus;case IdSizeUp:return Icon::Plus;case IdPosLeft:return Icon::ArrowLeft;case IdPosRight:return Icon::ArrowRight;case IdPosUp:return Icon::ArrowUp;case IdPosDown:return Icon::ArrowDown;case QPrev:return Icon::ChevronLeft;case QNext:return Icon::ChevronRight;case QMinus:case QOpacityDown:return Icon::Minus;case QPlus:case QOpacityUp:return Icon::Plus;case QFull:return Icon::SquarePen;case QClose:return Icon::X;default:return Icon::None;}}
+Icon editorActionIcon(int id){switch(id){case IdUndo:return Icon::Undo2;case IdRedo:return Icon::Redo2;case IdSave:case IdSaveDesign:return Icon::Save;case IdQuit:return Icon::LogOut;case IdOnboarding:return Icon::CircleHelp;case IdLayerAdd:return Icon::Plus;case IdLayerCopy:return Icon::Copy;case IdLayerRemove:return Icon::Trash2;case IdCanvasCenter:return Icon::Crosshair;case IdAdd:return Icon::Plus;case IdRemove:return Icon::Trash2;case IdRename:case IdSavedRename:return Icon::SquarePen;case IdDuplicate:return Icon::Copy;case IdExport:case IdProfileExport:return Icon::Upload;case IdImport:case IdProfileImport:return Icon::Download;case IdSavedDelete:return Icon::Trash2;case IdGallery:case IdDiscoverBrowse:return Icon::LayoutGrid;case IdDiscoverDesign:return Icon::PenTool;case IdDiscoverSaved:return Icon::Bookmark;case IdDiscoverRandom:return Icon::Shuffle;case IdBrowseClear:case IdSavedClear:return Icon::X;case IdSavedBrowseCTA:return Icon::Search;case IdSavedCreateCTA:return Icon::Plus;case IdApplyKeys:case IdApplyPosition:return Icon::Check;case IdCenter:return Icon::Crosshair;case IdReset:return Icon::Undo2;case IdGuides:return Icon::Scan;case IdInspectShape:return Icon::LayoutGrid;case IdInspectTransform:return Icon::Move;case IdSizeDown:return Icon::Minus;case IdSizeUp:return Icon::Plus;case IdPosLeft:return Icon::ArrowLeft;case IdPosRight:return Icon::ArrowRight;case IdPosUp:return Icon::ArrowUp;case IdPosDown:return Icon::ArrowDown;case QPrev:return Icon::ChevronLeft;case QNext:return Icon::ChevronRight;case QMinus:case QOpacityDown:return Icon::Minus;case QPlus:case QOpacityUp:return Icon::Plus;case QFull:return Icon::SquarePen;case QClose:return Icon::X;default:return Icon::None;}}
 LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     int state=SaveDC(d.hDC);auto font=reinterpret_cast<HFONT>(SendMessageW(d.hwndItem,WM_GETFONT,0,0));if(font)SelectObject(d.hDC,font);
     const int id=static_cast<int>(d.CtlID);RECT r=d.rcItem;
@@ -1203,7 +1204,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
             case IdAdd:chooseGame(false);return 0;
             case IdDuplicate:chooseGame(true);return 0;
             case IdRename:renameGame();return 0;
-            case IdGallery:openGallery();return 0;
+            case IdGallery:showPage(4);return 0;
             case IdOnboarding:onboarding();return 0;
             case IdProfileExport:transferStyle(true,true);return 0;
             case IdProfileImport:transferStyle(false,true);return 0;
@@ -1278,6 +1279,28 @@ bool init(HINSTANCE i,bool selfTest){
 }
 int quickFixture(HINSTANCE instance){
     HWND h=CreateWindowExW(0,L"STATIC",L"BOER synthetic permitted fixture",WS_OVERLAPPEDWINDOW|WS_VISIBLE,40,40,850,560,nullptr,nullptr,instance,nullptr);if(!h)return 42;ShowWindow(h,SW_SHOW);SetForegroundWindow(h);MSG m{};while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}return 0;
+}
+int functionalSelfTest(const wchar_t* reportFile){
+ wchar_t temp[MAX_PATH]{};GetTempPathW(MAX_PATH,temp);auto dir=std::filesystem::path(temp)/(L"boer-functional-"+std::to_wstring(GetCurrentProcessId()));std::error_code ec;std::filesystem::create_directories(dir,ec);if(ec)return 123;
+ std::string report="Native Windows functional/import/persistence matrix\n";int cases=0,failures=0;auto check=[&](bool ok,const std::string& name){++cases;if(!ok){++failures;if(failures<=30)report+="FAIL "+name+"\n";}};
+ auto flush=[](const std::filesystem::path&p){WritePrivateProfileStringW(nullptr,nullptr,nullptr,p.c_str());};auto result=[&](const char* name,int n){report+=std::string(name)+": "+std::to_string(cases-n)+" cases\n";};
+ app.config=dir/L"settings.ini";app.games={Game{L"",L"Default designer",defaults(),0},Game{L"C:\\QA\\PermittedFixture.exe",L"QA Fixture",defaults(),3}};app.selectedGame=1;app.selectedWeapon=3;app.background=2;app.zoom=6;app.guides=false;app.enabled=true;
+ for(int g=0;g<2;++g)for(int w=0;w<WeaponCount;++w){auto&r=app.games[g].styles[w];r.color=0x123456+0x010203*(g*4+w);r.offsetX=-37+9*w;r.offsetY=25-7*w;r.opacity=75+w*5;Reticle e=r;e.angle=30+w*25;e.ring=true;e.dot=true;e.length=5+w;e.color=0xabcdef;app.games[g].extra[w]=clamp(e);}
+ app.saved={{L"QA favorite",app.games[1].styles[1],app.games[1].extra[1],true},{L"QA plain",app.games[0].styles[0],{},false}};auto original=app.games;auto originalSaved=app.saved;auto originalKeys=app.keys;
+ int start=cases;check(saveConfig(),"atomic settings save");flush(app.config);loadConfig();check(app.games.size()==2&&app.selectedGame==1&&app.selectedWeapon==3&&!app.enabled,"restart paused and restores selected profile/slot");check(app.background==2&&app.zoom==6&&!app.guides&&app.keys==originalKeys,"preferences and shortcuts restore");
+ for(int g=0;g<2;++g)for(int w=0;w<WeaponCount;++w)check(app.games.size()==2&&sameStyle(app.games[g].styles[w],original[g].styles[w])&&sameExtra(app.games[g].extra[w],original[g].extra[w]),"settings profile "+std::to_string(g)+" slot "+std::to_string(w));for(int i=0;i<2;++i)check(app.saved.size()==2&&app.saved[i].name==originalSaved[i].name&&app.saved[i].favorite==originalSaved[i].favorite&&sameStyle(app.saved[i].style,originalSaved[i].style)&&sameExtra(app.saved[i].extra,originalSaved[i].extra),"saved design "+std::to_string(i));result("Persistence round-trip",start);
+ auto baseline=dir/L"valid.ini",bad=dir/L"invalid.ini";
+ start=cases;check(exportStyles(baseline,true),"full profile export");auto imported=loadStyles(baseline,true);for(int w=0;w<WeaponCount;++w)check(imported&&sameStyle((*imported)[w],original[1].styles[w])&&sameExtra(imported->extras[w],original[1].extra[w]),"full profile round-trip slot "+std::to_string(w));
+ auto one=dir/L"one.ini";for(int w=0;w<WeaponCount;++w){app.selectedWeapon=w;check(exportStyles(one,false),"single slot export "+std::to_string(w));auto imported=loadStyles(one,false);check(imported&&sameStyle((*imported)[w],original[1].styles[w])&&sameExtra(imported->extras[w],original[1].extra[w]),"single slot round-trip "+std::to_string(w));}app.selectedWeapon=3;result("Import/export valid paths",start);
+ auto mutation=[&](const std::wstring&section,const std::wstring&key,const wchar_t* value,const std::string& label){flush(bad);bool copied=CopyFileW(baseline.c_str(),bad.c_str(),FALSE)!=FALSE;flush(bad);bool wrote=copied&&WritePrivateProfileStringW(section.c_str(),key.c_str(),value,bad.c_str())!=FALSE;flush(bad);bool accepted=loadStyles(bad,true).has_value();bool unchanged=true;for(int w=0;w<WeaponCount;++w)unchanged=unchanged&&sameStyle(app.games[1].styles[w],original[1].styles[w])&&sameExtra(app.games[1].extra[w],original[1].extra[w]);check(wrote&&!accepted&&unchanged,label);};
+ start=cases;for(int w=0;w<WeaponCount;++w)for(int layer=0;layer<2;++layer){auto section=styleFileSection(w);if(layer)section=extraSection(section);for(std::size_t k=0;k<Members.size();++k){auto low=std::to_wstring(Minimum[k]-1),high=std::to_wstring(Maximum[k]+1);const std::array<const wchar_t*,5> values{low.c_str(),high.c_str(),L"12oops",L"99999999999999999",nullptr};for(std::size_t v=0;v<values.size();++v)mutation(section,Fields[k],values[v],"numeric slot "+std::to_string(w)+" layer "+std::to_string(layer)+" field "+std::to_string(k)+" invalid "+std::to_string(v));}}result("Malformed numeric imports",start);
+ start=cases;for(int w=0;w<WeaponCount;++w)for(int layer=0;layer<2;++layer){auto section=styleFileSection(w);if(layer)section=extraSection(section);for(std::size_t k=0;k<FlagMembers.size();++k){const std::array<const wchar_t*,4> values{L"2",L"-1",L"true",nullptr};for(std::size_t v=0;v<values.size();++v)mutation(section,Flags[k],values[v],"flag slot "+std::to_string(w)+" layer "+std::to_string(layer)+" field "+std::to_string(k)+" invalid "+std::to_string(v));}}result("Malformed component flags",start);
+ start=cases;for(int w=0;w<WeaponCount;++w)for(int layer=0;layer<2;++layer){auto section=styleFileSection(w);if(layer)section=extraSection(section);for(auto key:{L"Color",L"OutlineColor"})for(auto value:{L"#GGGGGG",L"#12",L"0x123456",static_cast<const wchar_t*>(nullptr)})mutation(section,key,value,"malformed color slot "+std::to_string(w)+" layer "+std::to_string(layer));}result("Malformed color imports",start);
+ start=cases;for(int w=0;w<WeaponCount;++w)for(auto value:{L"2",L"true",static_cast<const wchar_t*>(nullptr)})mutation(styleFileSection(w),L"ExtraLayer",value,"invalid layer marker slot "+std::to_string(w));for(auto value:{L"0",L"3",L"garbage",static_cast<const wchar_t*>(nullptr)})mutation(L"BOER",L"Version",value,"unsupported file version");for(auto value:{L"Reticle",L"Invalid",static_cast<const wchar_t*>(nullptr)})mutation(L"BOER",L"Kind",value,"wrong profile kind");result("Version/kind/layer validation",start);
+ start=cases;flush(bad);check(CopyFileW(baseline.c_str(),bad.c_str(),FALSE)!=FALSE,"legacy fixture copy");flush(bad);iniWrite(bad,L"BOER",L"Version",1);for(int w=0;w<WeaponCount;++w)WritePrivateProfileStringW(styleFileSection(w).c_str(),L"ExtraLayer",nullptr,bad.c_str());flush(bad);auto legacy=loadStyles(bad,true);for(int w=0;w<WeaponCount;++w)check(legacy&&sameStyle((*legacy)[w],original[1].styles[w])&&!legacy->extras[w],"legacy version 1 slot "+std::to_string(w));
+ check(!loadStyles(dir/L"missing.ini",true),"missing import fails cleanly");auto empty=dir/L"empty.ini";HANDLE f=CreateFileW(empty.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);if(f!=INVALID_HANDLE_VALUE)CloseHandle(f);check(!loadStyles(empty,true),"empty import fails cleanly");auto large=dir/L"large.ini";f=CreateFileW(large.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);bool made=false;if(f!=INVALID_HANDLE_VALUE){LARGE_INTEGER at{};at.QuadPart=65537;made=SetFilePointerEx(f,at,nullptr,FILE_BEGIN)&&SetEndOfFile(f);CloseHandle(f);}check(made&&!validImportSize(large)&&!loadStyles(large,true),"oversized import rejected");result("Legacy and file errors",start);
+ start=cases;iniWrite(app.config,L"General",L"Profiles",999);iniWrite(app.config,L"Profile2",L"Path",L"C:\\QA\\Fortnite\\Fixture.exe");iniWrite(app.config,L"Profile3",L"Path",L"c:\\qa\\permittedfixture.exe");iniWrite(app.config,L"General",L"DefaultWeapon",999);iniWrite(app.config,L"General",L"PreviewZoom",999);iniWrite(app.config,L"General",L"PreviewBackground",-99);iniWrite(app.config,weaponSection(0,0),L"Arm length",999);flush(app.config);loadConfig();check(app.games.size()==2&&!app.enabled,"corrupt count/blocked path/duplicate cannot grant overlay authority");check(app.games[0].active==WeaponCount-1&&app.zoom==6&&app.background==0&&app.games[0].styles[0].length==Maximum[0],"corrupt settings clamp safely");auto notDir=dir/L"not-directory";f=CreateFileW(notDir.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);if(f!=INVALID_HANDLE_VALUE)CloseHandle(f);auto savedConfig=app.config;app.config=notDir/L"settings.ini";check(!saveConfig(),"inaccessible settings destination fails without exception");app.config=savedConfig;check(!exportStyles(notDir/L"export.ini",true),"inaccessible export fails without exception");check(!exportStyles(dir,true)&&std::filesystem::is_directory(dir),"directory export cannot replace directory");check(std::filesystem::exists(app.config)&&validImportSize(baseline)&&loadStyles(baseline,true).has_value(),"previous valid files remain intact");result("Corrupt settings and atomic write failures",start);
+ report+="TOTAL functional file/persistence cases: "+std::to_string(cases)+"; "+std::to_string(cases-failures)+" passed; "+std::to_string(failures)+" failed\n";HANDLE out=CreateFileW(reportFile,GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);DWORD written=0;bool ok=out!=INVALID_HANDLE_VALUE&&WriteFile(out,report.data(),static_cast<DWORD>(report.size()),&written,nullptr)!=FALSE;if(out!=INVALID_HANDLE_VALUE)CloseHandle(out);std::filesystem::remove_all(dir,ec);return !ok||written!=report.size()||failures?124:0;
 }
 int layoutSelfTest(const wchar_t* reportFile){
     wchar_t temp[MAX_PATH]{};GetTempPathW(MAX_PATH,temp);app.config=std::filesystem::path(temp)/(L"boer-layout-"+std::to_wstring(GetCurrentProcessId())+L".ini");
@@ -1375,6 +1398,7 @@ int selfTest(bool showQuick=false){
     SendMessageW(control(SliderBase),TBM_SETPOS,TRUE,37);SendMessageW(app.editor,WM_HSCROLL,MAKEWPARAM(TB_THUMBPOSITION,0),reinterpret_cast<LPARAM>(control(SliderBase)));if(editing().length!=37)return 39;
     SetDlgItemInt(app.editor,NumericBase,37,TRUE);readEditor();if(editing().length!=37)return 15;
     SetWindowTextW(control(ColorID),L"#12ABEF");readEditor();if(editing().color!=0x12abef)return 16;
+    const auto validKeys=app.keys;SendMessageW(control(HotkeyBase+1),HKM_SETHOTKEY,validKeys[0],0);applyKeys();if(app.keys!=validKeys||textOf(control(IdStatus)).find(L"same key combination")==std::wstring::npos)return 125;SendMessageW(control(HotkeyBase+1),HKM_SETHOTKEY,validKeys[1],0);SendMessageW(control(HotkeyBase),HKM_SETHOTKEY,MAKEWORD(VK_F6,0),0);applyKeys();if(app.keys!=validKeys||textOf(control(IdStatus)).find(L"modifiers")==std::wstring::npos)return 126;SendMessageW(control(HotkeyBase),HKM_SETHOTKEY,validKeys[0],0);
     if(!saveConfig())return 17;
     Reticle roundtrip=readStyle(app.config,weaponSection(0,0),Reticle{});
     if(roundtrip.length!=37||roundtrip.color!=0x12abef)return 18;
@@ -1424,6 +1448,7 @@ int selfTest(bool showQuick=false){
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
     int argc=0;LPWSTR*argv=CommandLineToArgvW(GetCommandLineW(),&argc);
+    if(argc>2&&wcscmp(argv[1],L"--functional-test")==0){std::wstring report=argv[2];LocalFree(argv);return functionalSelfTest(report.c_str());}
     if(argc>2&&wcscmp(argv[1],L"--layout-test")==0){std::wstring report=argv[2];LocalFree(argv);return layoutSelfTest(report.c_str());}
     bool fixture=argc>1&&wcscmp(argv[1],L"--quick-fixture")==0;
     bool self=argc>1&&wcscmp(argv[1],L"--self-test")==0;

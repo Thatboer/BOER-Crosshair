@@ -26,6 +26,9 @@ jobs:
           $layout=Start-Process (Resolve-Path 'build/Release/BOER-Crosshair.exe') -ArgumentList '--layout-test layout-report.txt' -Wait -PassThru
           Get-Content layout-report.txt
           if($layout.ExitCode -ne 0){throw "Native layout matrix failed: $($layout.ExitCode)"}
+          $functional=Start-Process (Resolve-Path 'build/Release/BOER-Crosshair.exe') -ArgumentList '--functional-test functional-report.txt' -Wait -PassThru
+          Get-Content functional-report.txt
+          if($functional.ExitCode -ne 0){throw "Native functional matrix failed: $($functional.ExitCode)"}
       - name: Capture actual BOER window at standard and compact sizes
         shell: pwsh
         run: |
@@ -149,6 +152,7 @@ jobs:
           Copy-Item MEASUREMENTS.txt dist/MEASUREMENTS.txt
           Copy-Item layout-report.txt dist/LAYOUT-TESTS.txt
           Copy-Item MATRIX-TESTS.txt dist/MATRIX-TESTS.txt
+          Copy-Item functional-report.txt dist/FUNCTIONAL-TESTS.txt
           $file = Get-Item dist/BOER-Crosshair.exe
           $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  BOER-Crosshair.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
@@ -196,7 +200,7 @@ jobs:
             'Automated Windows tests passed (renderer, profile validation, native controls, design slider, tabs, inline preset gallery, slot selection, local search/save/favorites, dual-layer compositing and persistence, native resize and inspector tabs, direct layer drag/nudge and undo/redo, sorted local gallery, keyboard navigation, precise position validation and undo, context corner actions, permitted-window quick editor with real hotkey and size/color/opacity checks, synthetic layered-window placement and clipping).',
             '',
             'Distinct matrix results (not repeated runs):'
-          ) + (Get-Content verified/MATRIX-TESTS.txt) + (Get-Content verified/LAYOUT-TESTS.txt) + @(
+          ) + (Get-Content verified/MATRIX-TESTS.txt) + (Get-Content verified/LAYOUT-TESTS.txt) + (Get-Content verified/FUNCTIONAL-TESTS.txt) + @(
             '',
             'Idle measurement:'
           ) + (Get-Content verified/MEASUREMENTS.txt)
