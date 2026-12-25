@@ -15,7 +15,12 @@ jobs:
           cmake -S . -B build -A x64
           cmake --build build --config Release --parallel
       - name: Run portable and actual Windows GUI smoke tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        shell: pwsh
+        run: |
+          $native=Start-Process (Resolve-Path 'build/Release/BOER-Crosshair.exe') -ArgumentList '--self-test' -Wait -PassThru
+          Write-Host "Native self-test exit code: $($native.ExitCode)"
+          if($native.ExitCode -ne 0){throw 'Native self-test failed; exit code above'}
+          ctest --test-dir build -C Release --output-on-failure
       - name: Capture the actual BOER editor window (test evidence, optional)
         shell: pwsh
         continue-on-error: true
