@@ -65,7 +65,7 @@ struct App {
     HWND editor=nullptr,preview=nullptr,overlay=nullptr,activeWindow=nullptr,quick=nullptr,quickPreview=nullptr,quickTarget=nullptr;
     bool quickRegistered=false;
     int quickPreset=0;
-    UINT taskbarCreated=0,dpi=96,layoutDpi=96;
+    UINT taskbarCreated=0,dpi=96,layoutDpi=96,layoutX=96,layoutY=96;
     HFONT font=nullptr,heading=nullptr,smallFont=nullptr;
     HBRUSH dark=nullptr,field=nullptr,panel=nullptr,rail=nullptr,header=nullptr;HWND hovered=nullptr;
     HWINEVENTHOOK foregroundHook=nullptr,locationHook=nullptr,minimizeHook=nullptr;
@@ -581,10 +581,13 @@ void darkFrame(HWND h){BOOL enabled=TRUE;COLORREF caption=Header,text=Ink,border
     DwmSetWindowAttribute(h,DWMWA_BORDER_COLOR,&border,sizeof(border));
 }
 int px(int logical){return MulDiv(logical,static_cast<int>(app.layoutDpi),96);}
+int pxX(int logical){return MulDiv(logical,static_cast<int>(app.layoutX),96);}
+int pxY(int logical){return MulDiv(logical,static_cast<int>(app.layoutY),96);}
+RECT layoutRect(int x1,int y1,int x2,int y2){return RECT{pxX(x1),pxY(y1),pxX(x2),pxY(y2)};}
 void refreshFonts(){
     HFONT oldFont=app.font,oldHead=app.heading,oldSmall=app.smallFont;
-    auto font=[](int size,int weight){return CreateFontW(-px(size),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");};
-    app.font=font(16,FW_NORMAL);app.heading=font(32,FW_SEMIBOLD);app.smallFont=font(13,FW_SEMIBOLD);
+    auto font=[](int size,int weight,int minimum){return CreateFontW(-std::max(minimum,px(size)),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");};
+    app.font=font(16,FW_NORMAL,12);app.heading=font(32,FW_SEMIBOLD,20);app.smallFont=font(13,FW_SEMIBOLD,10);
     for(std::size_t i=0;i<app.layoutControls.size();++i){
         HFONT f=app.layoutFonts[i]==1?app.heading:app.layoutFonts[i]==2?app.smallFont:app.font;
         SendMessageW(app.layoutControls[i],WM_SETFONT,reinterpret_cast<WPARAM>(f),TRUE);
@@ -594,18 +597,18 @@ void refreshFonts(){
 void updateDisplayInfo(HWND h){if(!control(IdDisplayInfo))return;MONITORINFO mi{sizeof(mi)};if(!GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi))return;UINT dpi=GetDpiForWindow(h);if(!dpi)dpi=96;auto text=L"Editor display  •  "+std::to_wstring(mi.rcMonitor.right-mi.rcMonitor.left)+L" × "+std::to_wstring(mi.rcMonitor.bottom-mi.rcMonitor.top)+L"  •  "+std::to_wstring(MulDiv(dpi,100,96))+L"% scaling";SetWindowTextW(control(IdDisplayInfo),text.c_str());}
 void layoutToClient(HWND h){
     RECT client{};if(!GetClientRect(h,&client)||client.right<=0||client.bottom<=0)return;
-    const int scale=std::clamp(std::min(static_cast<int>(client.right*96/BaseWidth),static_cast<int>(client.bottom*96/BaseHeight)),48,384);
+    app.layoutX=static_cast<UINT>(std::clamp(static_cast<int>(client.right*96/BaseWidth),48,384));app.layoutY=static_cast<UINT>(std::clamp(static_cast<int>(client.bottom*96/BaseHeight),48,384));int scale=static_cast<int>(std::min(app.layoutX,app.layoutY));
     if(app.layoutDpi!=static_cast<UINT>(scale)||!app.font){app.layoutDpi=static_cast<UINT>(scale);refreshFonts();}
-    app.originX=std::max(0,static_cast<int>((client.right-px(BaseWidth))/2));
-    app.originY=std::max(0,static_cast<int>((client.bottom-px(BaseHeight))/2));
+    app.originX=std::max(0,static_cast<int>((client.right-pxX(BaseWidth))/2));
+    app.originY=std::max(0,static_cast<int>((client.bottom-pxY(BaseHeight))/2));
     HDWP group=BeginDeferWindowPos(static_cast<int>(app.layoutControls.size()));
     for(std::size_t i=0;i<app.layoutControls.size();++i){
-        const auto&b=app.layoutBounds[i];HWND c=app.layoutControls[i];if(group)group=DeferWindowPos(group,c,nullptr,app.originX+px(b[0]),app.originY+px(b[1]),px(b[2]),px(b[3]),SWP_NOACTIVATE|SWP_NOZORDER);
+        const auto&b=app.layoutBounds[i];HWND c=app.layoutControls[i];if(group)group=DeferWindowPos(group,c,nullptr,app.originX+pxX(b[0]),app.originY+pxY(b[1]),pxX(b[2]),pxY(b[3]),SWP_NOACTIVATE|SWP_NOZORDER);
         else MoveWindow(c,app.originX+px(b[0]),app.originY+px(b[1]),px(b[2]),px(b[3]),FALSE);
     }
     if(group)EndDeferWindowPos(group);
-    for(int id:{IdGame,IdWeapon,IdBg,IdZoom,IdLayer,IdCategory,IdSavedCategory,IdBrowseSort,IdSavedSort})if(control(id)){SendMessageW(control(id),CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),px(28));SendMessageW(control(id),CB_SETITEMHEIGHT,0,px(26));}
-    updateDisplayInfo(h);InvalidateRect(h,nullptr,TRUE);if(app.preview)InvalidateRect(app.preview,nullptr,FALSE);
+    for(int id:{IdGame,IdWeapon,IdBg,IdZoom,IdLayer,IdCategory,IdSavedCategory,IdBrowseSort,IdSavedSort})if(control(id)){SendMessageW(control(id),CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),pxY(28));SendMessageW(control(id),CB_SETITEMHEIGHT,0,pxY(26));}
+    if(control(IdSaved)){bool compact=app.layoutX<70;SetWindowTextW(control(IdSaved),compact?L"Saved":L"Saved designs");SetWindowTextW(control(IdTabProfiles),compact?L"Profiles":L"App profiles");SetWindowTextW(control(IdSlotBase+1),compact?L"Rifle":Weapons[1]);}updateDisplayInfo(h);InvalidateRect(h,nullptr,TRUE);if(app.preview)InvalidateRect(app.preview,nullptr,FALSE);
 }
 void applyLayout(HWND h,const RECT* suggested=nullptr){
     RECT original{};GetWindowRect(h,&original);
@@ -662,7 +665,7 @@ LRESULT CALLBACK hotkeySubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DW
 }
 void drawComboArrow(HWND h,HDC dc){
     RECT rc{};GetClientRect(h,&rc);int width=std::max(static_cast<int>(GetSystemMetrics(SM_CXVSCROLL)),px(19));RECT arrow{rc.right-width,rc.top,rc.right,rc.bottom};FillRect(dc,&arrow,app.field);
-    HBRUSH border=CreateSolidBrush(GetFocus()==h?Accent:Edge);FrameRect(dc,&arrow,border);DeleteObject(border);HPEN p=CreatePen(PS_SOLID,std::max(1,px(2)),Muted);auto old=SelectObject(dc,p);int cx=(arrow.left+arrow.right)/2,cy=(arrow.top+arrow.bottom)/2,k=std::max(3,px(4));MoveToEx(dc,cx-k,cy-k/2,nullptr);LineTo(dc,cx,cy+k/2);LineTo(dc,cx+k,cy-k/2);SelectObject(dc,old);DeleteObject(p);
+    HBRUSH border=CreateSolidBrush(GetFocus()==h?Accent:Edge);RECT selection{rc.left,rc.top,arrow.left,rc.bottom};FrameRect(dc,&selection,border);InflateRect(&selection,-1,-1);FrameRect(dc,&selection,border);FrameRect(dc,&arrow,border);DeleteObject(border);HPEN p=CreatePen(PS_SOLID,std::max(1,px(2)),Muted);auto old=SelectObject(dc,p);int cx=(arrow.left+arrow.right)/2,cy=(arrow.top+arrow.bottom)/2,k=std::max(3,px(4));MoveToEx(dc,cx-k,cy-k/2,nullptr);LineTo(dc,cx,cy+k/2);LineTo(dc,cx+k,cy-k/2);SelectObject(dc,old);DeleteObject(p);
 }
 LRESULT CALLBACK comboSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
     if(msg==WM_PAINT){LRESULT r=DefSubclassProc(h,msg,w,l);HDC dc=GetDC(h);if(dc){drawComboArrow(h,dc);ReleaseDC(h,dc);}return r;}
@@ -691,7 +694,7 @@ LRESULT CALLBACK stepperSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,D
     if(msg==WM_NCDESTROY)RemoveWindowSubclass(h,stepperSubclass,id);return DefSubclassProc(h,msg,w,l);
 }
 HWND make(const wchar_t*className,const wchar_t*text,DWORD style,int x,int y,int w,int h,int id=0,DWORD ex=0,HFONT font=nullptr){
-    HWND c=CreateWindowExW(ex,className,text,WS_CHILD|WS_VISIBLE|style,app.originX+px(x),app.originY+px(y),px(w),px(h),app.editor,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),app.instance,nullptr);
+    HWND c=CreateWindowExW(ex,className,text,WS_CHILD|WS_VISIBLE|style,app.originX+pxX(x),app.originY+pxY(y),pxX(w),pxY(h),app.editor,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),app.instance,nullptr);
     if(c){if(wcscmp(className,UPDOWN_CLASSW)==0)SetWindowSubclass(c,stepperSubclass,7,0);if(wcscmp(className,L"EDIT")==0)SetWindowSubclass(c,borderSubclass,3,0);if(wcscmp(className,HOTKEY_CLASSW)==0){SetWindowSubclass(c,borderSubclass,3,0);SetWindowSubclass(c,hotkeySubclass,4,0);}if(wcscmp(className,WC_COMBOBOXW)==0){SetWindowSubclass(c,borderSubclass,3,0);SetWindowSubclass(c,comboSubclass,5,0);}if(wcscmp(className,L"BUTTON")==0){if((style&BS_TYPEMASK)==BS_AUTOCHECKBOX){SetWindowTheme(c,L"",L"");SetWindowSubclass(c,checkSubclass,6,0);}if((style&BS_TYPEMASK)==BS_OWNERDRAW)SetWindowSubclass(c,hoverSubclass,1,0);}SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(font?font:app.font),TRUE);app.layoutControls.push_back(c);app.layoutBounds.push_back({x,y,w,h});app.layoutFonts.push_back(font==app.heading?1:font==app.smallFont?2:0);app.layoutPages.push_back(app.buildingPage);app.layoutInspect.push_back(app.buildingInspector);}return c;
 }
 void label(const wchar_t*t,int x,int y,int w,int h=20,HFONT f=nullptr){make(L"STATIC",t,SS_LEFT|SS_NOPREFIX,x,y,w,h,0,0,f);}
@@ -946,7 +949,7 @@ void drawLayerCard(const DRAWITEMSTRUCT&d,int index){
     RECT r=d.rcItem;FillRect(d.hDC,&r,app.dark);bool exists=index==0||extraEditing().has_value(),active=exists&&app.selectedLayer==index,hover=app.hovered==d.hwndItem;
     COLORREF background=active?RGB(54,42,85):hover?RGB(40,39,55):Panel;rounded(d.hDC,r,background,active?Accent:Edge,px(10));
     int side=std::max(12,static_cast<int>(r.bottom-r.top-px(10)));RECT icon{r.left+px(7),r.top+px(5),r.left+px(7)+side,r.top+px(5)+side};rounded(d.hDC,icon,RGB(24,24,35),Edge,px(6));
-    if(exists){Reticle layer=index==0?baseEditing():*extraEditing();layer.offsetX=layer.offsetY=0;const int dim=96;auto pixels=render(layer,dim,dim);for(auto&p:pixels)p=blend(p,0x181823);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=dim;bi.bmiHeader.biHeight=-dim;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(d.hDC,COLORONCOLOR);StretchDIBits(d.hDC,icon.left+2,icon.top+2,side-4,side-4,0,0,dim,dim,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);}
+    if(exists){Reticle layer=index==0?baseEditing():*extraEditing();layer.offsetX=layer.offsetY=0;int extent=std::max({layer.top||layer.bottom||layer.left||layer.right?layer.length+layer.gap+layer.thickness+layer.outline:0,layer.ring?layer.ringRadius+layer.thickness+layer.outline:0,layer.dot?layer.dotSize+layer.outline:0,7});const int dim=std::clamp(2*extent+6,24,256);auto pixels=render(layer,dim,dim);for(auto&p:pixels)p=blend(p,0x181823);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=dim;bi.bmiHeader.biHeight=-dim;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(d.hDC,COLORONCOLOR);StretchDIBits(d.hDC,icon.left+2,icon.top+2,side-4,side-4,0,0,dim,dim,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);}
     RECT title=r;title.left=icon.right+px(10);title.right-=px(8);title.top+=px(4);title.bottom=(r.top+r.bottom)/2+px(2);SetTextColor(d.hDC,exists?Ink:Muted);SetBkMode(d.hDC,TRANSPARENT);DrawTextW(d.hDC,index==0?L"Layer 1 · Base":exists?L"Layer 2 · Overlay":L"Layer 2 · Empty",-1,&title,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);RECT meta=title;meta.top=title.bottom;meta.bottom=r.bottom-px(3);auto old=SelectObject(d.hDC,app.smallFont);SetTextColor(d.hDC,active?Accent:Muted);std::wstring description=exists?(active?L"Selected  •  ":L"Edit layer  •  ")+std::to_wstring((index==0?baseEditing():*extraEditing()).opacity)+L"%":L"Add a visual layer";DrawTextW(d.hDC,description.c_str(),-1,&meta,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(d.hDC,old);
 }
 LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
@@ -1098,19 +1101,19 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(app.taskbarCreated&&msg==app.taskbarCreated){app.tray=Shell_NotifyIconW(NIM_ADD,&app.notify)!=FALSE;return 0;}
     switch(msg){
     case WM_PAINT:{PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);int saved=SaveDC(dc);SetViewportOrgEx(dc,app.originX,app.originY,nullptr);
-        RECT rail{0,0,px(183),px(BaseHeight)},head{px(183),0,px(BaseWidth),px(100)},foot{px(183),px(731),px(BaseWidth),px(BaseHeight)};FillRect(dc,&rail,app.rail);FillRect(dc,&head,app.header);FillRect(dc,&foot,app.header);
-        HBRUSH edge=CreateSolidBrush(Edge);RECT vertical{px(182),0,px(184),px(BaseHeight)},top{px(183),px(98),px(BaseWidth),px(100)},bar{px(183),px(730),px(BaseWidth),px(732)};FillRect(dc,&vertical,edge);FillRect(dc,&top,edge);FillRect(dc,&bar,edge);DeleteObject(edge);
-        RECT logo{px(24),px(24),px(48),px(48)};rounded(dc,logo,RGB(66,42,115),Accent,px(7));HPEN pen=CreatePen(PS_SOLID,std::max(1,px(2)),Accent);auto old=SelectObject(dc,pen);int cx=px(36),cy=px(36),k=px(8);MoveToEx(dc,cx-k,cy,nullptr);LineTo(dc,cx-px(2),cy);MoveToEx(dc,cx+px(2),cy,nullptr);LineTo(dc,cx+k,cy);MoveToEx(dc,cx,cy-k,nullptr);LineTo(dc,cx,cy-px(2));MoveToEx(dc,cx,cy+px(2),nullptr);LineTo(dc,cx,cy+k);SelectObject(dc,old);DeleteObject(pen);
-        if(app.page==0){RECT props{px(744),px(114),px(1260),px(711)};rounded(dc,props,Panel,Edge,px(14));}
-        else if(app.page==4){RECT hero{px(202),px(153),px(1245),px(314)};rounded(dc,hero,Panel,RGB(80,65,112),px(16));RECT accent{px(202),px(174),px(207),px(293)};HBRUSH b=CreateSolidBrush(Accent);FillRect(dc,&accent,b);DeleteObject(b);}
-        else if(app.page==2||app.page==6){RECT first{px(194),px(156),px(1253),px(app.page==2?336:290)},second{px(194),px(app.page==2?347:302),px(1253),px(567)};rounded(dc,first,Panel,Edge,px(14));rounded(dc,second,Panel,Edge,px(14));}
-        else if(app.page==3){RECT table{px(194),px(210),px(1253),px(651)};rounded(dc,table,Panel,Edge,px(14));for(int i=0;i<9;++i){RECT row{px(204),px(248+i*43),px(1242),px(249+i*43)};HBRUSH b=CreateSolidBrush(Edge);FillRect(dc,&row,b);DeleteObject(b);}}
+        RECT rail=layoutRect(0,0,183,BaseHeight),head=layoutRect(183,0,BaseWidth,100),foot=layoutRect(183,731,BaseWidth,BaseHeight);FillRect(dc,&rail,app.rail);FillRect(dc,&head,app.header);FillRect(dc,&foot,app.header);
+        HBRUSH edge=CreateSolidBrush(Edge);RECT vertical=layoutRect(182,0,184,BaseHeight),top=layoutRect(183,98,BaseWidth,100),bar=layoutRect(183,730,BaseWidth,732);FillRect(dc,&vertical,edge);FillRect(dc,&top,edge);FillRect(dc,&bar,edge);DeleteObject(edge);
+        int cx=pxX(36),cy=pxY(36),k=px(8),radius=px(12);RECT logo{cx-radius,cy-radius,cx+radius,cy+radius};rounded(dc,logo,RGB(66,42,115),Accent,px(7));HPEN pen=CreatePen(PS_SOLID,std::max(1,px(2)),Accent);auto old=SelectObject(dc,pen);MoveToEx(dc,cx-k,cy,nullptr);LineTo(dc,cx-px(2),cy);MoveToEx(dc,cx+px(2),cy,nullptr);LineTo(dc,cx+k,cy);MoveToEx(dc,cx,cy-k,nullptr);LineTo(dc,cx,cy-px(2));MoveToEx(dc,cx,cy+px(2),nullptr);LineTo(dc,cx,cy+k);SelectObject(dc,old);DeleteObject(pen);
+        if(app.page==0){RECT props=layoutRect(744,114,1260,711);rounded(dc,props,Panel,Edge,px(14));}
+        else if(app.page==4){RECT hero=layoutRect(202,153,1245,314);rounded(dc,hero,Panel,RGB(80,65,112),px(16));RECT accent=layoutRect(202,174,207,293);HBRUSH b=CreateSolidBrush(Accent);FillRect(dc,&accent,b);DeleteObject(b);}
+        else if(app.page==2||app.page==6){RECT first=layoutRect(194,156,1253,app.page==2?336:290),second=layoutRect(194,app.page==2?347:302,1253,567);rounded(dc,first,Panel,Edge,px(14));rounded(dc,second,Panel,Edge,px(14));}
+        else if(app.page==3){RECT table=layoutRect(194,210,1253,651);rounded(dc,table,Panel,Edge,px(14));for(int i=0;i<9;++i){RECT row=layoutRect(204,248+i*43,1242,249+i*43);HBRUSH b=CreateSolidBrush(Edge);FillRect(dc,&row,b);DeleteObject(b);}}
         if(saved)RestoreDC(dc,saved);EndPaint(h,&ps);return 0;}
     case WM_NOTIFY:{auto*n=reinterpret_cast<NMHDR*>(l);if(n&&n->code==NM_CUSTOMDRAW&&n->idFrom>=SliderBase&&n->idFrom<SliderBase+10)return sliderDraw(*reinterpret_cast<NMCUSTOMDRAW*>(l));break;}
     case WM_MEASUREITEM:{auto*item=reinterpret_cast<MEASUREITEMSTRUCT*>(l);if(item->CtlType==ODT_COMBOBOX){item->itemHeight=px(24);return TRUE;}break;}
     case WM_DRAWITEM:{auto*d=reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d->CtlType==ODT_COMBOBOX)return drawCombo(*d);return drawEditorButton(*d);}
     case WM_HSCROLL:{HWND slider=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(slider);if(!app.loading&&id>=SliderBase&&id<SliderBase+10){int value=static_cast<int>(SendMessageW(slider,TBM_GETPOS,0,0));SetDlgItemInt(app.editor,NumericBase+id-SliderBase,static_cast<UINT>(value),TRUE);readEditor(NumericBase+id-SliderBase);if(LOWORD(w)==TB_ENDTRACK)clearCoalesce();return 0;}break;}
-    case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:{HWND c=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(c);RECT rc{};GetWindowRect(c,&rc);POINT pt{rc.left,rc.top};ScreenToClient(h,&pt);int x=MulDiv(pt.x-app.originX,96,static_cast<int>(app.layoutDpi)),y=MulDiv(pt.y-app.originY,96,static_cast<int>(app.layoutDpi));COLORREF bg=Surface;HBRUSH b=app.dark;
+    case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:{HWND c=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(c);RECT rc{};GetWindowRect(c,&rc);POINT pt{rc.left,rc.top};ScreenToClient(h,&pt);int x=MulDiv(pt.x-app.originX,96,static_cast<int>(app.layoutX)),y=MulDiv(pt.y-app.originY,96,static_cast<int>(app.layoutY));COLORREF bg=Surface;HBRUSH b=app.dark;
         if(x<183){bg=Rail;b=app.rail;}else if(y<100||y>=731){bg=Header;b=app.header;}else if((app.page==0&&x>=744)||(app.page==4&&y>=153&&y<314)||(app.page==2&&((y>=156&&y<336)||(y>=347&&y<567)))||(app.page==6&&((y>=156&&y<290)||(y>=302&&y<567)))||(app.page==3&&y>=210&&y<651)){bg=Panel;b=app.panel;}
         COLORREF text=id==IdState?(app.enabled?RGB(127,230,171):Accent):id==IdHeroKicker?Accent:reinterpret_cast<HFONT>(SendMessageW(c,WM_GETFONT,0,0))==app.smallFont?Muted:Ink;
         SetTextColor(reinterpret_cast<HDC>(w),text);SetBkColor(reinterpret_cast<HDC>(w),bg);return reinterpret_cast<LRESULT>(b);}
@@ -1269,6 +1272,7 @@ int selfTest(){
     RECT originalWindow{};GetWindowRect(app.editor,&originalWindow);SetWindowPos(app.editor,nullptr,originalWindow.left,originalWindow.top,850,620,SWP_NOZORDER|SWP_NOACTIVATE);
     RECT currentClient{},navRect{};GetClientRect(app.editor,&currentClient);GetWindowRect(control(IdDiscover),&navRect);MapWindowPoints(nullptr,app.editor,reinterpret_cast<POINT*>(&navRect),2);
     if(navRect.left<0||navRect.right>currentClient.right||navRect.bottom>currentClient.bottom)return 70;
+    if(app.layoutX==app.layoutY||app.originY>10)return 82;
     SetWindowPos(app.editor,nullptr,originalWindow.left,originalWindow.top,originalWindow.right-originalWindow.left,originalWindow.bottom-originalWindow.top,SWP_NOZORDER|SWP_NOACTIVATE);
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdTabDesign,BN_CLICKED),0);SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdInspectTransform,BN_CLICKED),0);
     if(!IsWindowVisible(control(NumericBase+8))||IsWindowVisible(control(NumericBase)))return 71;
