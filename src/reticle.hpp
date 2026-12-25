@@ -35,7 +35,7 @@ inline std::array<Reticle,WeaponCount> defaults() {
     return rs;
 }
 struct Preset { const wchar_t* name; Reticle style; };
-inline std::array<Preset,12> gallery() {
+inline std::array<Preset,24> gallery() {
     auto make=[](auto adjust){Reticle r{};adjust(r);return clamp(r);};
     return {{
         {L"BOER Violet",make([](Reticle&r){r.color=0xbb8cff;r.dot=true;r.length=11;r.gap=5;})},
@@ -49,7 +49,19 @@ inline std::array<Preset,12> gallery() {
         {L"Coral bracket",make([](Reticle&r){r.top=r.bottom=false;r.color=0xff8f9e;r.length=10;r.thickness=3;r.gap=7;})},
         {L"Lime focus",make([](Reticle&r){r.color=0xb9ff5c;r.dot=true;r.gap=8;r.length=8;r.thickness=3;})},
         {L"Midnight halo",make([](Reticle&r){r.top=r.bottom=r.left=r.right=false;r.ring=true;r.dot=true;r.color=0x17121f;r.outlineColor=0xf1e6ff;r.outline=2;r.ringRadius=14;})},
-        {L"Compact gold",make([](Reticle&r){r.color=0xffe6b0;r.length=5;r.gap=2;r.dot=true;r.thickness=2;})}
+        {L"Compact gold",make([](Reticle&r){r.color=0xffe6b0;r.length=5;r.gap=2;r.dot=true;r.thickness=2;})},
+        {L"Signal green",make([](Reticle&r){r.color=0x64ff96;r.length=17;r.gap=10;r.thickness=1;})},
+        {L"Solar dot",make([](Reticle&r){r.top=r.bottom=r.left=r.right=false;r.dot=true;r.dotSize=5;r.color=0xffb847;})},
+        {L"Ruby notch",make([](Reticle&r){r.top=false;r.length=6;r.gap=5;r.color=0xff526d;r.thickness=2;})},
+        {L"Vapor ring",make([](Reticle&r){r.top=r.bottom=r.left=r.right=false;r.ring=true;r.ringRadius=11;r.color=0xbc7fff;r.thickness=2;})},
+        {L"Arctic diamond",make([](Reticle&r){r.color=0x94dcff;r.angle=45;r.length=7;r.gap=7;r.dot=true;})},
+        {L"Warm ivory",make([](Reticle&r){r.color=0xfff4d9;r.length=15;r.gap=2;r.thickness=1;})},
+        {L"Laser orchid",make([](Reticle&r){r.color=0xeb75f7;r.length=5;r.gap=0;r.thickness=3;})},
+        {L"Minimal teal",make([](Reticle&r){r.top=r.bottom=r.left=r.right=false;r.dot=true;r.dotSize=2;r.color=0x40ecce;})},
+        {L"Polar halo",make([](Reticle&r){r.top=r.bottom=r.left=r.right=false;r.ring=true;r.ringRadius=26;r.thickness=1;r.color=0xe5f1ff;})},
+        {L"Obsidian edge",make([](Reticle&r){r.color=0x242332;r.outlineColor=0xdcbcff;r.outline=2;r.length=10;r.gap=6;})},
+        {L"Sunset bracket",make([](Reticle&r){r.top=r.bottom=false;r.color=0xff9d60;r.length=15;r.gap=12;r.thickness=2;})},
+        {L"Neon halo",make([](Reticle&r){r.ring=true;r.dot=true;r.ringRadius=18;r.length=5;r.gap=23;r.color=0x73fcd2;})}
     }};
 }
 inline std::wstring cleanProfileName(std::wstring name) {
