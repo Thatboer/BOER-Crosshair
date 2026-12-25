@@ -560,12 +560,11 @@ void trayMenu(){
     PostMessageW(app.editor,WM_NULL,0,0);
 }
 constexpr int BaseWidth=1280,BaseHeight=786;
-void darkFrame(HWND h){BOOL enabled=TRUE;COLORREF caption=Header,text=Ink,border=Edge;DWM_WINDOW_CORNER_PREFERENCE corner=DWMCP_ROUND;
+void darkFrame(HWND h){BOOL enabled=TRUE;COLORREF caption=Header,text=Ink,border=Edge;
     DwmSetWindowAttribute(h,DWMWA_USE_IMMERSIVE_DARK_MODE,&enabled,sizeof(enabled));
     DwmSetWindowAttribute(h,DWMWA_CAPTION_COLOR,&caption,sizeof(caption));
     DwmSetWindowAttribute(h,DWMWA_TEXT_COLOR,&text,sizeof(text));
     DwmSetWindowAttribute(h,DWMWA_BORDER_COLOR,&border,sizeof(border));
-    DwmSetWindowAttribute(h,DWMWA_WINDOW_CORNER_PREFERENCE,&corner,sizeof(corner));
 }
 int px(int logical){return MulDiv(logical,static_cast<int>(app.layoutDpi),96);}
 void refreshFonts(){
