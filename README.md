@@ -6,7 +6,7 @@ An original BOER Studio project by Jesse Bohmer. This is a newly released projec
 
 ## Download — Windows 10 / 11 x64
 
-1. Download [BOER-Crosshair.exe](https://github.com/Thatboer/BOER-Crosshair/releases/latest/download/BOER-Crosshair.exe) directly. No archive extraction or installer. The app runs as your normal user, not administrator. It starts **paused** every time.
+1. Choose a download: [v0.2 stable (the exact Windows review build)](https://github.com/Thatboer/BOER-Crosshair/releases/download/build-3/BOER-Crosshair.exe) or [v0.3 development previews](https://github.com/Thatboer/BOER-Crosshair/releases) (choose the newest prerelease's single BOER-Crosshair.exe asset). No archive extraction or installer. The app runs as your normal user, not administrator. It starts **paused** every time.
 2. Create a custom shape in the **Default designer**, or browse the 12 original visual presets; the preview has three backgrounds and 1×–3× zoom. Use **Quick start** at any time.
 3. Only for an application and mode that explicitly permit external crosshairs: **Add permitted application**, select its actual executable, and confirm. The exact foreground executable path is matched; other windows never display the overlay.
 4. Rename or duplicate approved app profiles, then edit General, AR / rifle, Shotgun, or Sniper independently. Configure the desired profile, Save profiles, and enable. The desktop and other applications do not get a generic always-on crosshair.
@@ -28,6 +28,8 @@ An original BOER Studio project by Jesse Bohmer. This is a newly released projec
 All nine are rebindable. Ctrl+E is registered only while an explicitly approved foreground app is active (and while its quick editor is in use), so ordinary Ctrl+E stays available outside approved foreground applications. If Windows rejects a conflicting combination, the editor restores the previous set. These shortcuts control BOER Crosshair only; they never send game inputs.
 
 ## v0.3 development preview
+
+**Updating from a previous version:** first select Exit inside the old editor or its tray menu. Closing using the ordinary window X hides the app in the tray; it does not exit. Launch the new executable afterward. v0.3.1 and later show an explicit warning when another version is already running, rather than silently displaying its editor. Settings remain intact.
 
 The preview introduces an original BOER studio layout inspired by the general live-editor, gallery, and keybinding workflow described on Crosshair X’s official product site. It provides a larger preview, clickable weapon slots, separate Design / Presets / Profiles / Shortcuts pages, live sliders with exact numeric controls, inline visual presets, and a persistent overlay status. It is not a clone; no proprietary assets or code are used. The existing v0.2 release remains the stable download and the exact build currently under review. The preview is unsigned and is not part of that review.
 
