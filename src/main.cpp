@@ -22,7 +22,7 @@
 using namespace boer;
 namespace {
 constexpr UINT RefreshMsg=WM_APP+1, TrayMsg=WM_APP+2;
-constexpr const wchar_t* EditorTitle=L"BOER Crosshair 0.5.0 — BOER Studio";
+constexpr const wchar_t* EditorTitle=L"BOER Crosshair 0.5.1 — BOER Studio";
 constexpr int IdGame=100,IdWeapon=101,IdAdd=102,IdRemove=103,IdEnable=104,IdSave=105,
     IdReset=106,IdExport=107,IdImport=108,IdColorChoose=109,IdOutlineChoose=110,
     IdApplyKeys=111,IdBg=112,IdZoom=113,IdStatus=114,IdQuit=115,IdRename=116,IdDuplicate=117,IdGallery=118,IdProfileExport=119,IdProfileImport=120,IdOnboarding=121,IdPath=122,IdState=123,IdTabDesign=130,IdTabGallery=131,IdTabProfiles=132,IdTabKeys=133,IdSlotBase=140,IdPresetBase=150,IdDiscover=370,IdSaved=371,IdBrowsePrev=372,IdBrowseNext=373,IdSettingsLayer=374,IdSizeValue=375,IdXValue=376,IdYValue=377,IdInspectShape=378,IdInspectTransform=379,IdHeroTitle=380,IdHeroSub=381,IdHeroKicker=382,IdHeroCount=383,IdCanvasZoom=384,IdSettings=162,IdSearch=163,IdCategory=164,IdSavedSearch=165,IdSavedCategory=166,IdSavedPrev=167,IdSavedNext=168,IdSavedCount=169,IdBrowseCount=170,IdSaveDesign=171,IdLayer=172,IdLayerAdd=173,IdLayerRemove=174,IdLayerCopy=175,IdCenter=176,IdSizeDown=177,IdSizeUp=178,IdPosLeft=179,IdPosRight=180,IdPosUp=181,IdPosDown=182,IdSavedDelete=183,IdSavedRename=184,IdDiscoverCount=185,IdDiscoverBrowse=186,IdDiscoverDesign=187,IdDiscoverSaved=188,IdDiscoverRandom=189;
@@ -618,9 +618,46 @@ LRESULT CALLBACK hintSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWOR
     if(msg==WM_NCDESTROY)RemoveWindowSubclass(h,hintSubclass,id);
     return DefSubclassProc(h,msg,w,l);
 }
+void drawFieldBorder(HWND h,HDC dc){RECT r{};GetWindowRect(h,&r);OffsetRect(&r,-r.left,-r.top);HBRUSH edge=CreateSolidBrush(GetFocus()==h?Accent:Edge);FrameRect(dc,&r,edge);InflateRect(&r,-1,-1);FrameRect(dc,&r,edge);DeleteObject(edge);}
+LRESULT CALLBACK borderSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
+    if(msg==WM_NCPAINT){LRESULT r=DefSubclassProc(h,msg,w,l);HDC dc=GetWindowDC(h);if(dc){drawFieldBorder(h,dc);ReleaseDC(h,dc);}return r;}
+    if(msg==WM_PRINT){LRESULT r=DefSubclassProc(h,msg,w,l);if(l&PRF_NONCLIENT)drawFieldBorder(h,reinterpret_cast<HDC>(w));return r;}
+    if(msg==WM_SETFOCUS||msg==WM_KILLFOCUS){LRESULT r=DefSubclassProc(h,msg,w,l);RedrawWindow(h,nullptr,nullptr,RDW_FRAME|RDW_INVALIDATE);return r;}
+    if(msg==WM_NCDESTROY)RemoveWindowSubclass(h,borderSubclass,id);
+    return DefSubclassProc(h,msg,w,l);
+}
+std::wstring shortcutText(WORD key){
+    std::wstring result;BYTE mods=HIBYTE(key);if(mods&HOTKEYF_CONTROL)result+=L"Ctrl + ";if(mods&HOTKEYF_SHIFT)result+=L"Shift + ";if(mods&HOTKEYF_ALT)result+=L"Alt + ";
+    WORD vk=LOBYTE(key);if(vk){wchar_t name[64]{};UINT scan=MapVirtualKeyW(vk,MAPVK_VK_TO_VSC);LONG param=static_cast<LONG>(scan<<16);if(mods&HOTKEYF_EXT)param|=1<<24;
+        if(GetKeyNameTextW(param,name,64)>0)result+=name;else if(vk>=L'A'&&vk<=L'Z')result+=static_cast<wchar_t>(vk);else result+=L"Key "+std::to_wstring(vk);}
+    return result.empty()?L"Press a shortcut":result;
+}
+void drawHotkey(HWND h,HDC dc){
+    RECT rc{};GetClientRect(h,&rc);FillRect(dc,&rc,app.field);auto font=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));auto old=font?SelectObject(dc,font):nullptr;
+    SetBkMode(dc,TRANSPARENT);SetTextColor(dc,IsWindowEnabled(h)?Ink:Muted);auto text=shortcutText(static_cast<WORD>(SendMessageW(h,HKM_GETHOTKEY,0,0)));
+    rc.left+=px(10);rc.right-=px(8);DrawTextW(dc,text.c_str(),-1,&rc,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);if(old)SelectObject(dc,old);
+}
+LRESULT CALLBACK hotkeySubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
+    if(msg==WM_PAINT){PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);drawHotkey(h,dc);EndPaint(h,&ps);return 0;}
+    if(msg==WM_PRINTCLIENT){drawHotkey(h,reinterpret_cast<HDC>(w));return 0;}
+    if(msg==WM_ERASEBKGND)return 1;
+    if(msg==WM_KEYDOWN||msg==WM_SYSKEYDOWN||msg==WM_KEYUP||msg==WM_SYSKEYUP||msg==HKM_SETHOTKEY||msg==WM_SETFOCUS||msg==WM_KILLFOCUS){LRESULT result=DefSubclassProc(h,msg,w,l);InvalidateRect(h,nullptr,FALSE);return result;}
+    if(msg==WM_NCDESTROY)RemoveWindowSubclass(h,hotkeySubclass,id);
+    return DefSubclassProc(h,msg,w,l);
+}
+void drawComboArrow(HWND h,HDC dc){
+    RECT rc{};GetClientRect(h,&rc);int width=std::max(static_cast<int>(GetSystemMetrics(SM_CXVSCROLL)),px(19));RECT arrow{rc.right-width,rc.top,rc.right,rc.bottom};FillRect(dc,&arrow,app.field);
+    HBRUSH border=CreateSolidBrush(GetFocus()==h?Accent:Edge);FrameRect(dc,&arrow,border);DeleteObject(border);HPEN p=CreatePen(PS_SOLID,std::max(1,px(2)),Muted);auto old=SelectObject(dc,p);int cx=(arrow.left+arrow.right)/2,cy=(arrow.top+arrow.bottom)/2,k=std::max(3,px(4));MoveToEx(dc,cx-k,cy-k/2,nullptr);LineTo(dc,cx,cy+k/2);LineTo(dc,cx+k,cy-k/2);SelectObject(dc,old);DeleteObject(p);
+}
+LRESULT CALLBACK comboSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
+    if(msg==WM_PAINT){LRESULT r=DefSubclassProc(h,msg,w,l);HDC dc=GetDC(h);if(dc){drawComboArrow(h,dc);ReleaseDC(h,dc);}return r;}
+    if(msg==WM_PRINTCLIENT){LRESULT r=DefSubclassProc(h,msg,w,l);drawComboArrow(h,reinterpret_cast<HDC>(w));return r;}
+    if(msg==WM_NCDESTROY)RemoveWindowSubclass(h,comboSubclass,id);
+    return DefSubclassProc(h,msg,w,l);
+}
 HWND make(const wchar_t*className,const wchar_t*text,DWORD style,int x,int y,int w,int h,int id=0,DWORD ex=0,HFONT font=nullptr){
     HWND c=CreateWindowExW(ex,className,text,WS_CHILD|WS_VISIBLE|style,app.originX+px(x),app.originY+px(y),px(w),px(h),app.editor,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),app.instance,nullptr);
-    if(c){if(wcscmp(className,L"BUTTON")==0){if((style&BS_TYPEMASK)==BS_AUTOCHECKBOX)SetWindowTheme(c,L"",L"");if((style&BS_TYPEMASK)==BS_OWNERDRAW)SetWindowSubclass(c,hoverSubclass,1,0);}SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(font?font:app.font),TRUE);app.layoutControls.push_back(c);app.layoutBounds.push_back({x,y,w,h});app.layoutFonts.push_back(font==app.heading?1:font==app.smallFont?2:0);app.layoutPages.push_back(app.buildingPage);app.layoutInspect.push_back(app.buildingInspector);}return c;
+    if(c){if(wcscmp(className,L"EDIT")==0)SetWindowSubclass(c,borderSubclass,3,0);if(wcscmp(className,HOTKEY_CLASSW)==0){SetWindowSubclass(c,borderSubclass,3,0);SetWindowSubclass(c,hotkeySubclass,4,0);}if(wcscmp(className,WC_COMBOBOXW)==0){SetWindowSubclass(c,borderSubclass,3,0);SetWindowSubclass(c,comboSubclass,5,0);}if(wcscmp(className,L"BUTTON")==0){if((style&BS_TYPEMASK)==BS_AUTOCHECKBOX)SetWindowTheme(c,L"",L"");if((style&BS_TYPEMASK)==BS_OWNERDRAW)SetWindowSubclass(c,hoverSubclass,1,0);}SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(font?font:app.font),TRUE);app.layoutControls.push_back(c);app.layoutBounds.push_back({x,y,w,h});app.layoutFonts.push_back(font==app.heading?1:font==app.smallFont?2:0);app.layoutPages.push_back(app.buildingPage);app.layoutInspect.push_back(app.buildingInspector);}return c;
 }
 void label(const wchar_t*t,int x,int y,int w,int h=20,HFONT f=nullptr){make(L"STATIC",t,SS_LEFT|SS_NOPREFIX,x,y,w,h,0,0,f);}
 void button(const wchar_t*t,int x,int y,int w,int h,int id){make(L"BUTTON",t,WS_TABSTOP|BS_OWNERDRAW,x,y,w,h,id);}
@@ -717,7 +754,7 @@ void addControls(){
     button(L"Designer",18,334,153,43,IdTabDesign);button(L"App profiles",18,383,153,43,IdTabProfiles);button(L"Keybinds",18,432,153,43,IdTabKeys);
     label(L"SYSTEM",26,503,145,21,app.smallFont);
     button(L"Settings",18,532,153,43,IdSettings);button(L"Quick start",18,581,153,43,IdOnboarding);
-    label(L"v0.5 PREVIEW",26,706,145,23,app.smallFont);
+    label(L"v0.5.1 PREVIEW",26,706,145,23,app.smallFont);
     label(L"APPLICATION",202,18,330,20,app.smallFont);
     combo(IdGame,202,42,330);make(L"STATIC",L"",SS_PATHELLIPSIS,202,76,330,18,IdPath,0,app.smallFont);
     label(L"WEAPON SLOT",553,18,370,20,app.smallFont);
@@ -875,7 +912,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
         bool disabled=(d.itemState&ODS_DISABLED)!=0,pressed=(d.itemState&ODS_SELECTED)!=0,hover=app.hovered==d.hwndItem;
         COLORREF bg=page>=0?Rail:Surface;
         if(id==IdInspectShape||id==IdInspectTransform||id==IdReset||id==IdColorChoose||id==IdOutlineChoose)bg=Panel;
-        if(id==IdEnable||(id>=IdSlotBase&&id<IdSlotBase+WeaponCount))bg=Header;
+        if(id==IdEnable||id==IdSave||id==IdQuit||(id>=IdSlotBase&&id<IdSlotBase+WeaponCount))bg=Header;if(id==IdOnboarding)bg=Rail;
         HBRUSH erase=CreateSolidBrush(bg);FillRect(d.hDC,&r,erase);DeleteObject(erase);
         COLORREF fill=disabled?RGB(31,31,43):pressed?RGB(49,37,80):primary?hover?RGB(117,76,201):RGB(94,64,172):active?RGB(55,40,87):hover?RGB(46,44,65):page>=0?Rail:RGB(34,34,47);
         COLORREF edge=disabled?RGB(45,44,57):active||primary?RGB(145,112,218):hover?RGB(107,94,147):page>=0?Rail:Edge;
@@ -1001,7 +1038,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         RECT logo{px(24),px(24),px(48),px(48)};rounded(dc,logo,RGB(66,42,115),Accent,px(7));HPEN pen=CreatePen(PS_SOLID,std::max(1,px(2)),Accent);auto old=SelectObject(dc,pen);int cx=px(36),cy=px(36),k=px(8);MoveToEx(dc,cx-k,cy,nullptr);LineTo(dc,cx-px(2),cy);MoveToEx(dc,cx+px(2),cy,nullptr);LineTo(dc,cx+k,cy);MoveToEx(dc,cx,cy-k,nullptr);LineTo(dc,cx,cy-px(2));MoveToEx(dc,cx,cy+px(2),nullptr);LineTo(dc,cx,cy+k);SelectObject(dc,old);DeleteObject(pen);
         if(app.page==0){RECT props{px(744),px(114),px(1260),px(711)};rounded(dc,props,Panel,Edge,px(14));}
         else if(app.page==4){RECT hero{px(202),px(153),px(1245),px(314)};rounded(dc,hero,Panel,RGB(80,65,112),px(16));RECT accent{px(202),px(174),px(207),px(293)};HBRUSH b=CreateSolidBrush(Accent);FillRect(dc,&accent,b);DeleteObject(b);}
-        else if(app.page==2||app.page==6){RECT first{px(194),px(156),px(1253),px(328)},second{px(194),px(342),px(1253),px(567)};rounded(dc,first,Panel,Edge,px(14));rounded(dc,second,Panel,Edge,px(14));}
+        else if(app.page==2||app.page==6){RECT first{px(194),px(156),px(1253),px(app.page==2?336:290)},second{px(194),px(app.page==2?347:302),px(1253),px(567)};rounded(dc,first,Panel,Edge,px(14));rounded(dc,second,Panel,Edge,px(14));}
         else if(app.page==3){RECT table{px(194),px(210),px(1253),px(651)};rounded(dc,table,Panel,Edge,px(14));for(int i=0;i<9;++i){RECT row{px(204),px(248+i*43),px(1242),px(249+i*43)};HBRUSH b=CreateSolidBrush(Edge);FillRect(dc,&row,b);DeleteObject(b);}}
         if(saved)RestoreDC(dc,saved);EndPaint(h,&ps);return 0;}
     case WM_NOTIFY:{auto*n=reinterpret_cast<NMHDR*>(l);if(n&&n->code==NM_CUSTOMDRAW&&n->idFrom>=SliderBase&&n->idFrom<SliderBase+10)return sliderDraw(*reinterpret_cast<NMCUSTOMDRAW*>(l));break;}
@@ -1009,7 +1046,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_DRAWITEM:{auto*d=reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d->CtlType==ODT_COMBOBOX)return drawCombo(*d);return drawEditorButton(*d);}
     case WM_HSCROLL:{HWND slider=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(slider);if(!app.loading&&id>=SliderBase&&id<SliderBase+10){int value=static_cast<int>(SendMessageW(slider,TBM_GETPOS,0,0));SetDlgItemInt(app.editor,NumericBase+id-SliderBase,static_cast<UINT>(value),TRUE);readEditor();return 0;}break;}
     case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:{HWND c=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(c);RECT rc{};GetWindowRect(c,&rc);POINT pt{rc.left,rc.top};ScreenToClient(h,&pt);int x=MulDiv(pt.x-app.originX,96,static_cast<int>(app.layoutDpi)),y=MulDiv(pt.y-app.originY,96,static_cast<int>(app.layoutDpi));COLORREF bg=Surface;HBRUSH b=app.dark;
-        if(x<183){bg=Rail;b=app.rail;}else if(y<100||y>=731){bg=Header;b=app.header;}else if((app.page==0&&x>=744)||(app.page==4&&y>=153&&y<314)||((app.page==2||app.page==6)&&((y>=156&&y<328)||(y>=342&&y<567)))||(app.page==3&&y>=210&&y<651)){bg=Panel;b=app.panel;}
+        if(x<183){bg=Rail;b=app.rail;}else if(y<100||y>=731){bg=Header;b=app.header;}else if((app.page==0&&x>=744)||(app.page==4&&y>=153&&y<314)||(app.page==2&&((y>=156&&y<336)||(y>=347&&y<567)))||(app.page==6&&((y>=156&&y<290)||(y>=302&&y<567)))||(app.page==3&&y>=210&&y<651)){bg=Panel;b=app.panel;}
         COLORREF text=id==IdState?(app.enabled?RGB(127,230,171):Accent):id==IdHeroKicker?Accent:reinterpret_cast<HFONT>(SendMessageW(c,WM_GETFONT,0,0))==app.smallFont?Muted:Ink;
         SetTextColor(reinterpret_cast<HDC>(w),text);SetBkColor(reinterpret_cast<HDC>(w),bg);return reinterpret_cast<LRESULT>(b);}
     case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:
@@ -1149,6 +1186,7 @@ int selfTest(){
     if((ex&(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE))!=(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE))return 12;
     if(SendMessageW(app.overlay,WM_NCHITTEST,0,0)!=HTTRANSPARENT||SendMessageW(app.overlay,WM_MOUSEACTIVATE,0,0)!=MA_NOACTIVATE)return 13;
     if(gallery().size()!=24)return 67;
+    if(shortcutText(DefaultKeys[8])!=L"Ctrl + E")return 73;
     if(!control(IdGame)||!control(IdWeapon)||!control(IdEnable)||!control(IdSave)||!control(IdGallery)||!control(IdRename)||!control(IdDuplicate)||!control(IdProfileImport))return 14;
     RenameState ns{L"Test profile"};HWND rename=CreateDialogParamW(app.instance,MAKEINTRESOURCEW(100),app.editor,renameProc,reinterpret_cast<LPARAM>(&ns));
     if(!rename||textOf(GetDlgItem(rename,1001))!=L"Test profile")return 24;DestroyWindow(rename);
@@ -1249,7 +1287,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
     }
     HANDLE singleton=CreateMutexW(nullptr,TRUE,L"Local\\BOERStudio.Crosshair");
     if(!singleton)return 1;
-    if(GetLastError()==ERROR_ALREADY_EXISTS){HWND old=FindWindowW(L"BoerCrosshairEditor",nullptr);if(old&&textOf(old)==EditorTitle){ShowWindow(old,SW_RESTORE);SetForegroundWindow(old);}else{MessageBoxW(nullptr,L"Another version of BOER Crosshair is still running.\n\nOpen its tray icon and choose Exit BOER Crosshair (or use Exit inside the editor). The regular window X only hides it. Then launch this new executable again. Your saved settings will be kept.\n\nThe currently running application has not been closed or modified.",L"BOER Crosshair 0.5.0 — close previous version",MB_OK|MB_ICONINFORMATION);}CloseHandle(singleton);return 0;}
+    if(GetLastError()==ERROR_ALREADY_EXISTS){HWND old=FindWindowW(L"BoerCrosshairEditor",nullptr);if(old&&textOf(old)==EditorTitle){ShowWindow(old,SW_RESTORE);SetForegroundWindow(old);}else{MessageBoxW(nullptr,L"Another version of BOER Crosshair is still running.\n\nOpen its tray icon and choose Exit BOER Crosshair (or use Exit inside the editor). The regular window X only hides it. Then launch this new executable again. Your saved settings will be kept.\n\nThe currently running application has not been closed or modified.",L"BOER Crosshair 0.5.1 — close previous version",MB_OK|MB_ICONINFORMATION);}CloseHandle(singleton);return 0;}
     PWSTR local=nullptr;
     if(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&local)!=S_OK){CloseHandle(singleton);return 2;}
     app.config=std::filesystem::path(local)/L"BOER Crosshair"/L"profiles.ini";CoTaskMemFree(local);
