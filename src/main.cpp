@@ -970,7 +970,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
         rounded(d.hDC,r,hover?RGB(47,40,68):Panel,hover?Accent:Edge,px(10));
         int side=std::max(13,static_cast<int>(r.bottom-r.top-px(12)));RECT icon{r.left+px(6),r.top+px(6),r.left+px(6)+side,r.top+px(6)+side};rounded(d.hDC,icon,RGB(24,24,35),Edge,px(6));
         auto extent=[](const Reticle&v){return std::max({v.top||v.bottom||v.left||v.right?v.length+v.gap+v.thickness+v.outline:0,v.ring?v.ringRadius+v.thickness+v.outline:0,v.dot?v.dotSize+v.outline:0,8})+std::max(std::abs(v.offsetX),std::abs(v.offsetY));};int dim=std::clamp(2*std::max(extent(baseEditing()),extraEditing()?extent(*extraEditing()):0)+10,30,768);auto pixels=renderLayers(baseEditing(),extraEditing(),dim,dim);for(auto&p:pixels)p=blend(p,0x181823);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=dim;bi.bmiHeader.biHeight=-dim;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(d.hDC,COLORONCOLOR);StretchDIBits(d.hDC,icon.left+2,icon.top+2,side-4,side-4,0,0,dim,dim,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
-        RECT t{icon.right+px(6),r.top+px(6),r.right-px(3),(r.top+r.bottom)/2+px(1)};SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,Ink);auto old=SelectObject(d.hDC,app.smallFont);DrawTextW(d.hDC,L"CURRENT",-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);t.top=t.bottom;t.bottom=r.bottom-px(3);SetTextColor(d.hDC,Accent);DrawTextW(d.hDC,L"Edit design",-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(d.hDC,old);
+        RECT t{icon.right+px(6),r.top+px(6),r.right-px(3),(r.top+r.bottom)/2+px(1)};SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,Ink);auto old=SelectObject(d.hDC,app.smallFont);DrawTextW(d.hDC,L"CURRENT",-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);t.top=t.bottom;t.bottom=r.bottom-px(3);SetTextColor(d.hDC,Accent);DrawTextW(d.hDC,(t.right-t.left<px(70))?L"Edit":L"Edit design",-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(d.hDC,old);
     }else if(id==IdLayerBaseCard||id==IdLayerExtraCard){drawLayerCard(d,id==IdLayerBaseCard?0:1);}
     else if((id>=IdBrowseSaveBase&&id<IdBrowseSaveBase+12)||(id>=IdSavedStarBase&&id<IdSavedStarBase+12)){
         bool disabled=(d.itemState&ODS_DISABLED)!=0,hover=app.hovered==d.hwndItem,pressed=(d.itemState&ODS_SELECTED)!=0;bool favorite=id>=IdSavedStarBase&&id<IdSavedStarBase+12&&app.savedMap[id-IdSavedStarBase]>=0&&app.saved[app.savedMap[id-IdSavedStarBase]].favorite;
@@ -1226,7 +1226,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(app.benchmark&&w==2){KillTimer(h,2);DestroyWindow(h);return 0;}
         break;
     case WM_SIZE:if(app.editor==h&&w!=SIZE_MINIMIZED)layoutToClient(h);return 0;
-    case WM_GETMINMAXINFO:{auto*info=reinterpret_cast<MINMAXINFO*>(l);info->ptMinTrackSize.x=700;info->ptMinTrackSize.y=480;return 0;}
+    case WM_GETMINMAXINFO:{auto*info=reinterpret_cast<MINMAXINFO*>(l);MONITORINFO mi{sizeof(mi)};if(GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi)){info->ptMinTrackSize.x=std::min<LONG>(850,mi.rcWork.right-mi.rcWork.left);info->ptMinTrackSize.y=std::min<LONG>(620,mi.rcWork.bottom-mi.rcWork.top);}else{info->ptMinTrackSize.x=850;info->ptMinTrackSize.y=620;}return 0;}
     case WM_DISPLAYCHANGE:if(app.editor==h)layoutToClient(h);refreshOverlay();return 0;
     case WM_DPICHANGED:if(app.editor==h)applyLayout(h,reinterpret_cast<const RECT*>(l));refreshOverlay();return 0;
     case WM_DESTROY:
@@ -1295,7 +1295,7 @@ int selfTest(bool showQuick=false){
     if(!galleryWindow||!GetDlgItem(galleryWindow,1111))return 25;
     SendMessageW(galleryWindow,WM_COMMAND,MAKEWPARAM(1107,BN_CLICKED),0);if(gs.selected!=7)return 26;DestroyWindow(galleryWindow);
     ShowWindow(app.editor,SW_SHOW);UpdateWindow(app.editor);
-    if((GetWindowLongPtrW(app.editor,GWL_STYLE)&WS_THICKFRAME)==0)return 69;
+    if((GetWindowLongPtrW(app.editor,GWL_STYLE)&WS_THICKFRAME)==0)return 69;MINMAXINFO track{};SendMessageW(app.editor,WM_GETMINMAXINFO,0,reinterpret_cast<LPARAM>(&track));if(track.ptMinTrackSize.x<700||track.ptMinTrackSize.y<480)return 112;
     RECT originalWindow{};GetWindowRect(app.editor,&originalWindow);SetWindowPos(app.editor,nullptr,originalWindow.left,originalWindow.top,850,620,SWP_NOZORDER|SWP_NOACTIVATE);
     RECT currentClient{},navRect{};GetClientRect(app.editor,&currentClient);GetWindowRect(control(IdDiscover),&navRect);MapWindowPoints(nullptr,app.editor,reinterpret_cast<POINT*>(&navRect),2);
     if(navRect.left<0||navRect.right>currentClient.right||navRect.bottom>currentClient.bottom)return 70;
@@ -1377,7 +1377,7 @@ int selfTest(bool showQuick=false){
     if(!app.quickRegistered)return 106;SendMessageW(app.editor,WM_HOTKEY,HotkeyBase+8,MAKELPARAM(MOD_CONTROL,'E'));if(!app.quick||app.quickTarget!=fixture)return 49;
     SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QSlot+2,BN_CLICKED),0);if(app.selectedWeapon!=2)return 50;
     SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QNext,BN_CLICKED),0);if(!sameStyle(editing(),gallery()[app.quickPreset].style))return 51;
-    const int beforeScale=editing().ringRadius;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QPlus,BN_CLICKED),0);if(editing().ringRadius<=beforeScale)return 107;const auto colorBefore=editing().color;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QColor,BN_CLICKED),0);if(editing().color==colorBefore)return 109;const auto opacityBefore=editing().opacity;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QOpacityDown,BN_CLICKED),0);if(editing().opacity!=std::max(0,opacityBefore-10))return 110;
+    const int beforeScale=editing().ringRadius;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QPlus,BN_CLICKED),0);if(editing().ringRadius<=beforeScale)return 107;const auto colorBefore=editing().color;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QColor,BN_CLICKED),0);if(editing().color==colorBefore)return 109;const auto nextColor=editing().color;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QColor,BN_CLICKED),0);if(editing().color==nextColor)return 111;const auto opacityBefore=editing().opacity;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QOpacityDown,BN_CLICKED),0);if(editing().opacity!=std::max(0,opacityBefore-10))return 110;
     if(showQuick){const auto end=GetTickCount64()+12000;bool done=false;while(!done&&app.quick&&GetTickCount64()<end){MSG m{};while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){if(m.hwnd==app.quick&&m.message==WM_APP+77){done=true;break;}if(m.message!=WM_QUIT){TranslateMessage(&m);DispatchMessageW(&m);}}if(!done)Sleep(15);}if(!app.quick)return 108;}
     closeQuick(true);if(app.quick)return 52;
     SetForegroundWindow(app.editor);refreshOverlay();if(app.quickRegistered||IsWindowVisible(app.overlay))return 53;
