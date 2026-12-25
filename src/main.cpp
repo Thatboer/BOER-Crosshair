@@ -28,6 +28,7 @@ constexpr const wchar_t* EditorTitle=L"BOER Crosshair 0.7.0 — BOER Studio";
 constexpr int IdGame=100,IdWeapon=101,IdAdd=102,IdRemove=103,IdEnable=104,IdSave=105,
     IdReset=106,IdExport=107,IdImport=108,IdColorChoose=109,IdOutlineChoose=110,
     IdApplyKeys=111,IdBg=112,IdZoom=113,IdStatus=114,IdQuit=115,IdRename=116,IdDuplicate=117,IdGallery=118,IdProfileExport=119,IdProfileImport=120,IdOnboarding=121,IdPath=122,IdState=123,IdTabDesign=130,IdTabGallery=131,IdTabProfiles=132,IdTabKeys=133,IdSlotBase=140,IdPresetBase=150,IdDiscover=370,IdSaved=371,IdBrowsePrev=372,IdBrowseNext=373,IdSettingsLayer=374,IdSizeValue=375,IdXValue=376,IdYValue=377,IdInspectShape=378,IdInspectTransform=379,IdHeroTitle=380,IdHeroSub=381,IdHeroKicker=382,IdHeroCount=383,IdCanvasZoom=384,IdLayerBaseCard=385,IdLayerExtraCard=386,IdUndo=387,IdRedo=388,IdCanvasHint=389,IdGuides=390,IdCanvasCenter=391,IdBrowseSort=392,IdSavedSort=393,IdBrowseEmpty=394,IdSavedEmpty=395,IdDisplayInfo=396,IdBrandSubtitle=397,IdStatOriginal=398,IdStatSaved=399,IdStatFavorite=530,IdBrowseClear=531,IdSavedClear=532,IdSavedBrowseCTA=533,IdSavedCreateCTA=534,IdActiveDesign=535,IdBrowseEdit=536,IdSavedEdit=537,IdPreciseX=538,IdPreciseY=539,IdApplyPosition=540,IdSettings=162,IdSearch=163,IdCategory=164,IdSavedSearch=165,IdSavedCategory=166,IdSavedPrev=167,IdSavedNext=168,IdSavedCount=169,IdBrowseCount=170,IdSaveDesign=171,IdLayer=172,IdLayerAdd=173,IdLayerRemove=174,IdLayerCopy=175,IdCenter=176,IdSizeDown=177,IdSizeUp=178,IdPosLeft=179,IdPosRight=180,IdPosUp=181,IdPosDown=182,IdSavedDelete=183,IdSavedRename=184,IdDiscoverCount=185,IdDiscoverBrowse=186,IdDiscoverDesign=187,IdDiscoverSaved=188,IdDiscoverRandom=189;
+constexpr int QSlot=900,QPrev=910,QNext=911,QMinus=912,QPlus=913,QOpacityDown=914,QOpacityUp=915,QColor=916,QFull=917,QClose=918,QInfo=919,QPresetLabel=920,QHint=921;
 constexpr int IdBrowseSaveBase=400,IdSavedCardBase=420,IdSavedStarBase=440,IdFeaturedBase=460;
 constexpr int NumericBase=200, FlagBase=220, ColorID=240,OutlineColorID=241,HotkeyBase=250,NumericSpinBase=300,SliderBase=350;
 constexpr std::array<int,10> Minimum{1,0,1,1,2,0,0,0,-200,-200};
@@ -670,7 +671,7 @@ LRESULT CALLBACK hotkeySubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DW
 }
 void drawComboArrow(HWND h,HDC dc){
     RECT rc{};GetClientRect(h,&rc);int width=std::max(static_cast<int>(GetSystemMetrics(SM_CXVSCROLL)),px(19));RECT arrow{rc.right-width,rc.top,rc.right,rc.bottom};FillRect(dc,&arrow,app.field);
-    HBRUSH border=CreateSolidBrush(GetFocus()==h?Accent:Edge);RECT selection{rc.left,rc.top,arrow.left,rc.bottom};FrameRect(dc,&selection,border);FrameRect(dc,&arrow,border);DeleteObject(border);int size=std::max(11,std::min(width-3,px(17)));boer_icons::draw(dc,boer_icons::Icon::ChevronDown,(arrow.left+arrow.right-size)/2,(arrow.top+arrow.bottom-size)/2,size,GetFocus()==h?Accent:Muted);
+    HBRUSH border=CreateSolidBrush(GetFocus()==h?Accent:Edge);RECT selection{rc.left,rc.top,arrow.left,rc.bottom};FrameRect(dc,&selection,border);InflateRect(&selection,-1,-1);FrameRect(dc,&selection,border);FrameRect(dc,&arrow,border);DeleteObject(border);int size=std::max(11,std::min(width-3,px(17)));boer_icons::draw(dc,boer_icons::Icon::ChevronDown,(arrow.left+arrow.right-size)/2,(arrow.top+arrow.bottom-size)/2,size,GetFocus()==h?Accent:Muted);
 }
 LRESULT CALLBACK comboSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
     if(msg==WM_PAINT){LRESULT r=DefSubclassProc(h,msg,w,l);HDC dc=GetDC(h);if(dc){drawComboArrow(h,dc);ReleaseDC(h,dc);}return r;}
@@ -961,7 +962,7 @@ void drawIconLabel(HDC dc,RECT r,const std::wstring&title,Icon icon,COLORREF sha
     if(icon!=Icon::None&&textSize.cx+size+gap<=available){int x=r.left+(available-textSize.cx-size-gap)/2;boer_icons::draw(dc,icon,x,(r.top+r.bottom-size)/2,size,shade);r.left=x+size+gap;r.right=r.left+textSize.cx+1;}
     DrawTextW(dc,title.c_str(),-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
 }
-Icon editorActionIcon(int id){switch(id){case IdUndo:return Icon::Undo2;case IdRedo:return Icon::Redo2;case IdSave:case IdSaveDesign:return Icon::Save;case IdQuit:return Icon::LogOut;case IdOnboarding:return Icon::CircleHelp;case IdLayerAdd:return Icon::Plus;case IdLayerCopy:return Icon::Copy;case IdLayerRemove:return Icon::Trash2;case IdCanvasCenter:return Icon::Crosshair;default:return Icon::None;}}
+Icon editorActionIcon(int id){switch(id){case IdUndo:return Icon::Undo2;case IdRedo:return Icon::Redo2;case IdSave:case IdSaveDesign:return Icon::Save;case IdQuit:return Icon::LogOut;case IdOnboarding:return Icon::CircleHelp;case IdLayerAdd:return Icon::Plus;case IdLayerCopy:return Icon::Copy;case IdLayerRemove:return Icon::Trash2;case IdCanvasCenter:return Icon::Crosshair;case QPrev:return Icon::ChevronLeft;case QNext:return Icon::ChevronRight;case QMinus:case QOpacityDown:return Icon::Minus;case QPlus:case QOpacityUp:return Icon::Plus;case QFull:return Icon::SquarePen;case QClose:return Icon::X;default:return Icon::None;}}
 LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     int state=SaveDC(d.hDC);auto font=reinterpret_cast<HFONT>(SendMessageW(d.hwndItem,WM_GETFONT,0,0));if(font)SelectObject(d.hDC,font);
     const int id=static_cast<int>(d.CtlID);RECT r=d.rcItem;
@@ -996,7 +997,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
         rounded(d.hDC,r,fill,edge,px(page>=0?12:9));
         if(page>=0&&active){HBRUSH accent=CreateSolidBrush(Accent);RECT mark{r.left+2,r.top+px(9),r.left+px(5),r.bottom-px(9)};FillRect(d.hDC,&mark,accent);DeleteObject(accent);}
         SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,disabled?RGB(123,119,144):Ink);
-        auto title=textOf(d.hwndItem,100);r.left+=px(10);r.right-=px(10);
+        auto title=textOf(d.hwndItem,100);if(id==QMinus||id==QPlus)title=L"Size";else if(id==QOpacityDown||id==QOpacityUp)title=L"Opacity";else if(id==QPrev)title=L"Prev";else if(id==QNext)title=L"Next";else if(id==QFull)title=L"Editor";else if(id==QClose)title=L"Close";r.left+=px(id>=QPrev&&id<=QClose?6:10);r.right-=px(id>=QPrev&&id<=QClose?6:10);
         if(page>=0){drawNavIcon(d.hDC,page,r,active);r.left+=px(26);}
         if(id==IdEnable){COLORREF status=app.enabled?RGB(121,231,166):Accent;HBRUSH b=CreateSolidBrush(status);auto ob=SelectObject(d.hDC,b),op=SelectObject(d.hDC,GetStockObject(NULL_PEN));int cy=(r.top+r.bottom)/2,k=px(5);Ellipse(d.hDC,r.left+px(8),cy-k,r.left+px(8)+2*k,cy+k);SelectObject(d.hDC,ob);SelectObject(d.hDC,op);DeleteObject(b);r.left+=px(25);}
         if(id==IdColorChoose||id==IdOutlineChoose||id==916){auto c=id==IdOutlineChoose?editing().outlineColor:editing().color;RECT chip{r.left+2,r.top+px(7),r.left+px(21),r.bottom-px(7)};rounded(d.hDC,chip,rgb24(c),Edge,px(5));r.left+=px(22);}
@@ -1048,7 +1049,7 @@ LRESULT CALLBACK previewProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     }
     return DefWindowProcW(h,msg,w,l);
 }
-constexpr int QSlot=900,QPrev=910,QNext=911,QMinus=912,QPlus=913,QOpacityDown=914,QOpacityUp=915,QColor=916,QFull=917,QClose=918,QInfo=919,QPresetLabel=920,QHint=921;
+
 void syncQuick(){
     if(!app.quick)return;
     auto&r=editing();std::wstring size=r.ring?L"Ring "+std::to_wstring(r.ringRadius)+L" px":(r.top||r.bottom||r.left||r.right)?L"Arms "+std::to_wstring(r.length)+L" px":L"Dot "+std::to_wstring(r.dotSize)+L" px";std::wstring status=std::wstring(Weapons[app.selectedWeapon])+L"  •  "+size+L"  •  "+std::to_wstring(r.opacity)+L"% opacity";InvalidateRect(GetDlgItem(app.quick,QColor),nullptr,FALSE);std::wstring design=L"Custom design";if(!extraEditing()){for(const auto&p:gallery())if(sameStyle(r,p.style)){design=p.name;break;}}SetWindowTextW(GetDlgItem(app.quick,QPresetLabel),design.c_str());
@@ -1099,10 +1100,10 @@ void toggleQuick(){
     c(L"STATIC",L"",SS_LEFT,QInfo,14,36,342,23);
     for(int i=0;i<WeaponCount;++i)c(L"BUTTON",Weapons[i],WS_TABSTOP,QSlot+i,14+i*87,65,82,32);
     app.quickPreview=c(L"BoerPreview",L"",0,0,14,106,342,122);
-    c(L"BUTTON",L"‹ Prev",WS_TABSTOP,QPrev,14,237,82,31);c(L"STATIC",L"",SS_CENTER|SS_CENTERIMAGE,QPresetLabel,102,237,166,31);c(L"BUTTON",L"Next ›",WS_TABSTOP,QNext,274,237,82,31);
-    c(L"BUTTON",L"Size −",WS_TABSTOP,QMinus,14,277,82,31);c(L"BUTTON",L"Size +",WS_TABSTOP,QPlus,101,277,82,31);
-    c(L"BUTTON",L"Opacity −",WS_TABSTOP,QOpacityDown,188,277,82,31);c(L"BUTTON",L"Opacity +",WS_TABSTOP,QOpacityUp,275,277,81,31);
-    c(L"BUTTON",L"Color",WS_TABSTOP,QColor,14,318,111,34);c(L"BUTTON",L"Full editor",WS_TABSTOP,QFull,130,318,111,34);c(L"BUTTON",L"Close / Esc",WS_TABSTOP,QClose,246,318,110,34);
+    c(L"BUTTON",L"Previous preset",WS_TABSTOP,QPrev,14,237,82,31);c(L"STATIC",L"",SS_CENTER|SS_CENTERIMAGE,QPresetLabel,102,237,166,31);c(L"BUTTON",L"Next preset",WS_TABSTOP,QNext,274,237,82,31);
+    c(L"BUTTON",L"Decrease size",WS_TABSTOP,QMinus,14,277,82,31);c(L"BUTTON",L"Increase size",WS_TABSTOP,QPlus,101,277,82,31);
+    c(L"BUTTON",L"Decrease opacity",WS_TABSTOP,QOpacityDown,188,277,82,31);c(L"BUTTON",L"Increase opacity",WS_TABSTOP,QOpacityUp,275,277,81,31);
+    c(L"BUTTON",L"Color",WS_TABSTOP,QColor,14,318,111,34);c(L"BUTTON",L"Open full editor",WS_TABSTOP,QFull,130,318,111,34);c(L"BUTTON",L"Close quick editor",WS_TABSTOP,QClose,246,318,110,34);
     auto hint=shortcutText(app.keys[8])+L" or Esc to close  •  Base layer edits";c(L"STATIC",hint.c_str(),SS_CENTER,QHint,14,360,342,20);
     populateGames();syncEditor();syncQuick();
     ShowWindow(app.quick,SW_SHOW);SetForegroundWindow(app.quick);UpdateWindow(app.quick);refreshOverlay();
@@ -1378,7 +1379,7 @@ int selfTest(bool showQuick=false){
     app.enabled=true;refreshOverlay();if(app.activeGame!=-1||app.quickRegistered)return 46;toggleQuick();if(app.quick)return 47;
     app.games.push_back({std::wstring(exe),L"Fixture",defaults(),0});
     refreshOverlay();if(app.activeGame!=1)return 48;
-    if(!app.quickRegistered)return 106;SendMessageW(app.editor,WM_HOTKEY,HotkeyBase+8,MAKELPARAM(MOD_CONTROL,'E'));if(!app.quick||app.quickTarget!=fixture)return 49;
+    if(!app.quickRegistered)return 106;SendMessageW(app.editor,WM_HOTKEY,HotkeyBase+8,MAKELPARAM(MOD_CONTROL,'E'));if(!app.quick||app.quickTarget!=fixture)return 49;if(textOf(GetDlgItem(app.quick,QPlus))!=L"Increase size"||textOf(GetDlgItem(app.quick,QOpacityDown))!=L"Decrease opacity"||editorActionIcon(QClose)!=Icon::X)return 117;
     SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QSlot+2,BN_CLICKED),0);if(app.selectedWeapon!=2)return 50;
     SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QNext,BN_CLICKED),0);if(!sameStyle(editing(),gallery()[app.quickPreset].style))return 51;
     const int beforeScale=editing().ringRadius;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QPlus,BN_CLICKED),0);if(editing().ringRadius<=beforeScale)return 107;const auto colorBefore=editing().color;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QColor,BN_CLICKED),0);if(editing().color==colorBefore)return 109;const auto nextColor=editing().color;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QColor,BN_CLICKED),0);if(editing().color==nextColor)return 111;const auto opacityBefore=editing().opacity;SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QOpacityDown,BN_CLICKED),0);if(editing().opacity!=std::max(0,opacityBefore-10))return 110;
