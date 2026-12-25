@@ -76,7 +76,7 @@ struct App {
     std::vector<int> layoutFonts,layoutPages,layoutInspect;
     int originX=0,originY=0,inspector=0,buildingInspector=-1;
     int page=0,buildingPage=-1,selectedLayer=0,browsePage=0,savedPage=0,savedSelected=-1,browseSelected=-1;
-    bool advanced=false;bool guides=true,dragging=false,dragRecorded=false;POINT dragStart{};int dragOffsetX=0,dragOffsetY=0;
+    bool advanced=false;bool guides=false,dragging=false,dragRecorded=false;POINT dragStart{};int dragOffsetX=0,dragOffsetY=0;
     std::vector<SavedDesign> saved;
     std::array<int,12> browseMap{},savedMap{};
     std::filesystem::path config;
@@ -799,14 +799,14 @@ bool visibleStudioControl(std::size_t i,int page){
         if(!app.advanced){
             if(b[0]<744&&b[1]>=607)return false;
             if(id==IdInspectShape||id==IdInspectTransform)return false;
-            if(b[0]>=744&&b[1]>=317&&b[1]<430&&id!=IdSimpleHint)return false;
-            if(b[0]>=744&&b[1]>=432&&b[1]<527)return false;
+            if(b[0]>=744&&b[1]>=388&&b[1]<430&&id!=IdSimpleHint)return false;
+            if(b[0]>=744&&b[1]>=432&&b[1]<527&&id!=FlagBase+4&&id!=FlagBase+5&&id!=IdSimpleHint)return false;
             if(b[0]>=744&&b[1]>=598&&b[1]<650)return false;
         }
     }
     if(p==2){
         if(id==IdSetupCopy||id==IdSetupEnable||id==IdSetupStatus||id==IdSetupBrowse)return !app.advanced;
-        if(!app.advanced&&b[1]>=282&&b[1]<590)return false;
+        if(!app.advanced&&((b[1]>=282&&b[1]<590)||id==IdRemove))return false;
     }
     return true;
 }
@@ -887,7 +887,7 @@ void addControls(){
     button(L"Reset selected layer",762,658,232,36,IdReset);
     label(L"Live changes",1011,669,224,22,app.smallFont);
     button(L"Continue to setup",202,632,530,48,IdContinueSetup);
-    make(L"STATIC",L"Change size, gap or color. Open Advanced for more controls.",SS_LEFT|SS_NOPREFIX,764,365,466,48,IdSimpleHint,0,app.smallFont);
+    make(L"STATIC",L"Open Advanced for more controls.",SS_LEFT|SS_NOPREFIX,764,625,466,26,IdSimpleHint,0,app.smallFont);
     app.buildingPage=1;
     label(L"1. Choose a crosshair",202,111,1040,39,app.heading);
     searchBox(IdSearch,202,161,504,L"Search built-in designs");categoryCombo(IdCategory,716,160,244,false);sortCombo(IdBrowseSort,970,160,274,false);
@@ -1181,7 +1181,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         SetBkMode(dc,TRANSPARENT);auto brandOld=SelectObject(dc,app.heading);SetTextColor(dc,Ink);DrawTextW(dc,L"BOER",-1,&title,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(dc,app.font);SetTextColor(dc,Muted);DrawTextW(dc,L"Crosshair",-1,&sub,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(dc,brandOld);
         if(app.page==0){RECT props=layoutRect(744,114,1260,711);rounded(dc,props,Panel,Edge,px(14));}
         else if(app.page==4){RECT hero=layoutRect(202,153,1245,368);rounded(dc,hero,Panel,Edge,px(12));for(int i=0;i<3;++i){RECT stat=layoutRect(230+i*326,264,540+i*326,346);rounded(dc,stat,Field,Edge,px(10));}}
-        else if(app.page==2||app.page==6){RECT first=layoutRect(194,156,1253,app.page==2?336:290),second=layoutRect(194,app.page==2?347:302,1253,567);rounded(dc,first,Panel,Edge,px(14));rounded(dc,second,Panel,Edge,px(14));}
+        else if(app.page==2||app.page==6){RECT first=layoutRect(194,156,1253,app.page==2?(app.advanced?336:278):290),second=layoutRect(194,app.page==2?(app.advanced?347:282):302,1253,app.page==2&&!app.advanced?430:567);rounded(dc,first,Panel,Edge,px(14));rounded(dc,second,Panel,Edge,px(14));}
         else if(app.page==7){for(auto card:{layoutRect(194,156,1253,316),layoutRect(194,326,1253,502),layoutRect(194,512,1253,662)})rounded(dc,card,Panel,Edge,px(12));}
         else if(app.page==3){RECT table=layoutRect(194,210,1253,651);rounded(dc,table,Panel,Edge,px(14));for(int i=0;i<9;++i){RECT row=layoutRect(204,248+i*43,1242,249+i*43);HBRUSH b=CreateSolidBrush(Edge);FillRect(dc,&row,b);DeleteObject(b);}}
         if(saved)RestoreDC(dc,saved);EndPaint(h,&ps);return 0;}
@@ -1190,7 +1190,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_DRAWITEM:{auto*d=reinterpret_cast<DRAWITEMSTRUCT*>(l);if(d->CtlType==ODT_COMBOBOX)return drawCombo(*d);return drawEditorButton(*d);}
     case WM_HSCROLL:{HWND slider=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(slider);if(!app.loading&&id>=SliderBase&&id<SliderBase+10){int value=static_cast<int>(SendMessageW(slider,TBM_GETPOS,0,0));SetDlgItemInt(app.editor,NumericBase+id-SliderBase,static_cast<UINT>(value),TRUE);readEditor(NumericBase+id-SliderBase);if(LOWORD(w)==TB_ENDTRACK)clearCoalesce();return 0;}break;}
     case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:{HWND c=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(c);RECT rc{};GetWindowRect(c,&rc);POINT pt{rc.left,rc.top};ScreenToClient(h,&pt);int x=MulDiv(pt.x-app.originX,96,static_cast<int>(app.layoutX)),y=MulDiv(pt.y-app.originY,96,static_cast<int>(app.layoutY));COLORREF bg=Surface;HBRUSH b=app.dark;
-        if(x<183){bg=Rail;b=app.rail;}else if(y<100||y>=731){bg=Header;b=app.header;}else if((app.page==0&&x>=744)||(app.page==4&&y>=153&&y<368)||(app.page==2&&((y>=156&&y<336)||(y>=347&&y<567)))||(app.page==6&&((y>=156&&y<290)||(y>=302&&y<567)))||(app.page==3&&y>=210&&y<651)||(app.page==7&&((y>=156&&y<316)||(y>=326&&y<502)||(y>=512&&y<662)))){bg=Panel;b=app.panel;}
+        if(x<183){bg=Rail;b=app.rail;}else if(y<100||y>=731){bg=Header;b=app.header;}else if((app.page==0&&x>=744)||(app.page==4&&y>=153&&y<368)||(app.page==2&&(app.advanced?((y>=156&&y<336)||(y>=347&&y<567)):((y>=156&&y<278)||(y>=282&&y<430))))||(app.page==6&&((y>=156&&y<290)||(y>=302&&y<567)))||(app.page==3&&y>=210&&y<651)||(app.page==7&&((y>=156&&y<316)||(y>=326&&y<502)||(y>=512&&y<662)))){bg=Panel;b=app.panel;}
         if(app.page==4&&x>=230&&y>=264&&y<346){bg=Field;b=app.field;}
         COLORREF text=id==IdState?(app.enabled?RGB(127,230,171):Accent):id==IdHeroKicker?Muted:reinterpret_cast<HFONT>(SendMessageW(c,WM_GETFONT,0,0))==app.smallFont?Muted:Ink;
         SetTextColor(reinterpret_cast<HDC>(w),text);SetBkColor(reinterpret_cast<HDC>(w),bg);return reinterpret_cast<LRESULT>(b);}
@@ -1202,10 +1202,10 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(navPage(id)>=0){if(id==IdTabKeys||id==IdSettings)app.advanced=true;showPage(navPage(id));return 0;}
         if(id==IdInspectShape||id==IdInspectTransform){showInspector(id==IdInspectTransform?1:0);return 0;}
         if(id>=IdSlotBase&&id<IdSlotBase+WeaponCount){app.selectedWeapon=id-IdSlotBase;app.games[app.selectedGame].active=app.selectedWeapon;app.selectedLayer=0;app.dirty=true;syncEditor();refreshOverlay();return 0;}
-        if(id>=IdPresetBase&&id<IdPresetBase+12){int i=app.browseMap[id-IdPresetBase];if(i>=0){useDesign(gallery()[i].style);syncEditor();refreshOverlay();refreshGallery();setStatus(L"Preset applied. Fine-tune in Designer.");}return 0;}
+        if(id>=IdPresetBase&&id<IdPresetBase+12){int i=app.browseMap[id-IdPresetBase];if(i>=0){useDesign(gallery()[i].style);syncEditor();refreshOverlay();refreshGallery();setStatus(L"Preset applied. Fine-tune in Designer.");if(!app.advanced)showPage(0);}return 0;}
         if(id>=IdFeaturedBase&&id<IdFeaturedBase+4){useDesign(gallery()[Featured[id-IdFeaturedBase]].style);syncEditor();refreshOverlay();showPage(0);setStatus(L"Featured preset applied. Make it yours.");return 0;}
         if(id>=IdBrowseSaveBase&&id<IdBrowseSaveBase+12){int i=app.browseMap[id-IdBrowseSaveBase];if(i>=0){auto p=gallery()[i];storeDesign(p.name,p.style,{},true,false);}return 0;}
-        if(id>=IdSavedCardBase&&id<IdSavedCardBase+12){int i=app.savedMap[id-IdSavedCardBase];if(i>=0&&i<static_cast<int>(app.saved.size())){app.savedSelected=i;const auto&d=app.saved[i];useDesign(d.style,d.extra);syncEditor();refreshOverlay();refreshGallery();setStatus(L"Saved design applied. Open Designer to refine.");}return 0;}
+        if(id>=IdSavedCardBase&&id<IdSavedCardBase+12){int i=app.savedMap[id-IdSavedCardBase];if(i>=0&&i<static_cast<int>(app.saved.size())){app.savedSelected=i;const auto&d=app.saved[i];useDesign(d.style,d.extra);syncEditor();refreshOverlay();refreshGallery();setStatus(L"Saved design applied. Open Designer to refine.");if(!app.advanced)showPage(0);}return 0;}
         if(id>=IdSavedStarBase&&id<IdSavedStarBase+12){int i=app.savedMap[id-IdSavedStarBase];if(i>=0&&i<static_cast<int>(app.saved.size())){app.saved[i].favorite=!app.saved[i].favorite;app.dirty=true;setStatus(saveConfig()?L"Favorite updated.":L"Could not save favorite.");refreshGallery();}return 0;}
         if((id==IdSearch||id==IdSavedSearch)&&code==EN_CHANGE){app.savedPage=0;app.browsePage=0;refreshGallery();return 0;}
         if((id==IdCategory||id==IdSavedCategory||id==IdBrowseSort||id==IdSavedSort)&&code==CBN_SELCHANGE){app.savedPage=0;app.browsePage=0;refreshGallery();return 0;}
@@ -1409,7 +1409,7 @@ int selfTest(bool showQuick=false){
     ShowWindow(app.editor,SW_SHOW);UpdateWindow(app.editor);
     if(app.page!=4||app.advanced||IsWindowVisible(control(IdTabKeys))||IsWindowVisible(control(IdSlotBase)))return 130;
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdFeaturedBase,BN_CLICKED),0);
-    if(app.page!=0||!IsWindowVisible(control(IdContinueSetup))||!IsWindowVisible(control(NumericBase))||IsWindowVisible(control(IdLayerAdd))||IsWindowVisible(control(IdInspectTransform)))return 131;
+    if(app.page!=0||!IsWindowVisible(control(IdContinueSetup))||!IsWindowVisible(control(NumericBase))||IsWindowVisible(control(IdLayerAdd))||IsWindowVisible(control(IdInspectTransform))||!IsWindowVisible(control(NumericBase+3))||!IsWindowVisible(control(NumericBase+4)))return 131;
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdContinueSetup,BN_CLICKED),0);
     if(app.page!=2||!IsWindowVisible(control(IdAdd))||!IsWindowVisible(control(IdSetupEnable))||IsWindowEnabled(control(IdSetupEnable))||IsWindowVisible(control(IdProfileImport)))return 132;
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdAdvanced,BN_CLICKED),0);

@@ -59,7 +59,7 @@ jobs:
             $hwnd=$p.MainWindowHandle
             if($hwnd -eq [IntPtr]::Zero){throw 'No editor window available in CI desktop'}
             New-Item -ItemType Directory -Path screenshots -Force | Out-Null
-            foreach($tab in @(@(370,'discover'),@(371,'saved-empty'),@(131,'browse'),@(131,'browse-compact'),@(131,'browse-empty'),@(371,'saved'),@(370,'discover-filled'),@(130,'simple-designer'),@(132,'simple-setup'),@(130,'design'),@(130,'transform'),@(130,'designer-compact'),@(130,'designer-wide'),@(130,'designer-maximized'),@(132,'profiles'),@(133,'keybinds'),@(162,'settings'),@(121,'quick-start'))){
+            foreach($tab in @(@(370,'discover'),@(130,'simple-designer'),@(132,'simple-setup'),@(371,'saved-empty'),@(131,'browse'),@(131,'browse-compact'),@(131,'browse-empty'),@(371,'saved'),@(370,'discover-filled'),@(130,'design'),@(130,'transform'),@(130,'designer-compact'),@(130,'designer-wide'),@(130,'designer-maximized'),@(132,'profiles'),@(133,'keybinds'),@(162,'settings'),@(121,'quick-start'))){
               [EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]$tab[0],[IntPtr]::Zero) | Out-Null
               if($tab[1] -eq 'browse'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]400,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]401,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]402,[IntPtr]::Zero) | Out-Null}
               if($tab[1] -eq 'browse-empty'){[EditorEvidence]::SendText([EditorEvidence]::GetDlgItem($hwnd,163),0xC,[IntPtr]::Zero,'zz-no-matching-preset')|Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr](163+0x3000000),[EditorEvidence]::GetDlgItem($hwnd,163))|Out-Null}
@@ -69,7 +69,7 @@ jobs:
                 $original=New-Object EditorEvidence+RECT;[EditorEvidence]::GetWindowRect($hwnd,[ref]$original)|Out-Null
                 $w=if($tab[1] -eq 'designer-wide'){1400}else{850};$h=if($tab[1] -eq 'designer-wide'){900}else{620}
                 [EditorEvidence]::SetWindowPos($hwnd,[IntPtr]::Zero,$original.Left,$original.Top,$w,$h,0x14)|Out-Null
-                [EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]378,[IntPtr]::Zero)|Out-Null
+                if($tab[1] -ne 'browse-compact'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]378,[IntPtr]::Zero)|Out-Null}
               }
               if($tab[1] -eq 'designer-maximized'){[EditorEvidence]::ShowWindow($hwnd,3)|Out-Null}
               [EditorEvidence]::RedrawWindow($hwnd,[IntPtr]::Zero,[IntPtr]::Zero,0x185)|Out-Null

@@ -29,7 +29,7 @@ All nine are rebindable. Ctrl+E is registered only while an explicitly approved 
 
 ## v0.9 development preview
 
-The default workspace is a simple three-step walkthrough: choose a preset, customize the essentials, and set up an explicitly permitted app. Advanced reveals full layers, weapon slots, transforms, keybinds and profile import/export controls. The overlay remains paused at launch, and every new executable requires explicit approval.
+The default workspace is a simple three-step walkthrough: choose a preset (clicking a preset opens Customize), customize the essentials, then use Continue to setup. Select Add permitted application and approve the precise executable, then Enable overlay. For an existing permitted profile, Copy current default crosshair to app can apply the default design to the selected weapon slot. Advanced reveals full layers, weapon slots, transforms, keybinds and profile import/export controls. The overlay remains paused at launch, and every new executable requires explicit approval.
 
 **Updating from a previous version:** first select Exit inside the old editor or its tray menu. Closing using the ordinary window X hides the app in the tray; it does not exit. Launch the new executable afterward. v0.3.1 and later show an explicit warning when another version is already running, rather than silently displaying its editor. Settings remain intact.
 
