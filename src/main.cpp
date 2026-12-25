@@ -286,7 +286,7 @@ void syncEditor(){
     EnableWindow(control(IdRename),app.selectedGame!=0);
     EnableWindow(control(IdDuplicate),app.games.size()<25);
     for(int i=0;i<10;++i)SendMessageW(control(SliderBase+i),TBM_SETPOS,TRUE,r.*Members[i]);
-    app.loading=false;invalidateButtons();InvalidateRect(app.preview,nullptr,FALSE);
+    app.loading=false;InvalidateRect(control(IdColorChoose),nullptr,FALSE);InvalidateRect(control(IdOutlineChoose),nullptr,FALSE);invalidateButtons();InvalidateRect(app.preview,nullptr,FALSE);
 }
 void readEditor(){
     if(app.loading||!app.editor||!app.preview)return;
@@ -299,7 +299,7 @@ void readEditor(){
     if(auto c=parseColor(textOf(control(ColorID),8)))r.color=*c;
     if(auto c=parseColor(textOf(control(OutlineColorID),8)))r.outlineColor=*c;
     r=clamp(r);
-    if(!sameStyle(r,editing())){editing()=r;for(int i=0;i<10;++i)SendMessageW(control(SliderBase+i),TBM_SETPOS,TRUE,r.*Members[i]);app.dirty=true;InvalidateRect(app.preview,nullptr,FALSE);refreshOverlay();}
+    if(!sameStyle(r,editing())){editing()=r;InvalidateRect(control(IdColorChoose),nullptr,FALSE);InvalidateRect(control(IdOutlineChoose),nullptr,FALSE);for(int i=0;i<10;++i)SendMessageW(control(SliderBase+i),TBM_SETPOS,TRUE,r.*Members[i]);app.dirty=true;InvalidateRect(app.preview,nullptr,FALSE);refreshOverlay();}
 }
 void populateGames(){
     SendMessageW(control(IdGame),CB_RESETCONTENT,0,0);
@@ -663,6 +663,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
         FillRect(d.hDC,&r,fill);FrameRect(d.hDC,&r,edge);DeleteObject(fill);DeleteObject(edge);
         SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,disabled?Muted:Ink);
         auto title=textOf(d.hwndItem,100);r.left+=5;r.right-=5;
+        if(id==IdColorChoose||id==IdOutlineChoose){auto color=id==IdColorChoose?editing().color:editing().outlineColor;HBRUSH swatch=CreateSolidBrush(RGB((color>>16)&255,(color>>8)&255,color&255));RECT chip{r.left+2,r.top+7,r.left+px(18),r.bottom-7};FillRect(d.hDC,&chip,swatch);DeleteObject(swatch);r.left+=px(18);}
         DrawTextW(d.hDC,title.c_str(),-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
     }
     if(d.itemState&ODS_FOCUS){RECT f=d.rcItem;InflateRect(&f,-3,-3);DrawFocusRect(d.hDC,&f);}
@@ -702,10 +703,11 @@ void destroyApp(){
 LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(app.taskbarCreated&&msg==app.taskbarCreated){app.tray=Shell_NotifyIconW(NIM_ADD,&app.notify)!=FALSE;return 0;}
     switch(msg){
+    case WM_PAINT:{PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);HBRUSH edge=CreateSolidBrush(RGB(49,50,72));RECT left{px(17),px(98),px(391),px(638)},right{px(401),px(155),px(1023),px(638)},bar{px(17),px(641),px(1023),px(643)};FrameRect(dc,&left,edge);FrameRect(dc,&right,edge);FillRect(dc,&bar,edge);DeleteObject(edge);EndPaint(h,&ps);return 0;}
     case WM_DRAWITEM: return drawEditorButton(*reinterpret_cast<DRAWITEMSTRUCT*>(l));
     case WM_HSCROLL:{HWND slider=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(slider);if(!app.loading&&id>=SliderBase&&id<SliderBase+10){int value=static_cast<int>(SendMessageW(slider,TBM_GETPOS,0,0));SetDlgItemInt(app.editor,NumericBase+id-SliderBase,static_cast<UINT>(value),TRUE);readEditor();return 0;}break;}
     case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:
-        SetTextColor(reinterpret_cast<HDC>(w),Ink);SetBkColor(reinterpret_cast<HDC>(w),Surface);return reinterpret_cast<LRESULT>(app.dark);
+        SetTextColor(reinterpret_cast<HDC>(w),GetDlgCtrlID(reinterpret_cast<HWND>(l))==IdState?(app.enabled?RGB(127,230,171):Accent):Ink);SetBkColor(reinterpret_cast<HDC>(w),Surface);return reinterpret_cast<LRESULT>(app.dark);
     case WM_CTLCOLOREDIT:
         SetTextColor(reinterpret_cast<HDC>(w),RGB(20,17,28));SetBkColor(reinterpret_cast<HDC>(w),RGB(246,244,250));return reinterpret_cast<LRESULT>(GetStockObject(WHITE_BRUSH));
     case WM_COMMAND:{

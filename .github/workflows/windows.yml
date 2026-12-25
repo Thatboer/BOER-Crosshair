@@ -16,6 +16,50 @@ jobs:
           cmake --build build --config Release --parallel
       - name: Run portable and actual Windows GUI smoke tests
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Capture the actual BOER editor window (test evidence, optional)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class EditorEvidence {
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+            [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
+          }
+          '@
+          $p=Start-Process (Resolve-Path 'build/Release/BOER-Crosshair.exe') -PassThru
+          try {
+            for($i=0;$i -lt 30;$i++){Start-Sleep -Milliseconds 200;$p.Refresh();if($p.MainWindowHandle -ne [IntPtr]::Zero){break}}
+            $hwnd=$p.MainWindowHandle
+            if($hwnd -eq [IntPtr]::Zero){throw 'No editor window available in CI desktop'}
+            New-Item -ItemType Directory -Path screenshots -Force | Out-Null
+            foreach($tab in @(@(130,'design'),@(131,'presets'),@(132,'profiles'),@(133,'shortcuts'))){
+              [EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]$tab[0],[IntPtr]::Zero) | Out-Null
+              Start-Sleep -Milliseconds 180
+              $rect=New-Object EditorEvidence+RECT
+              if(![EditorEvidence]::GetWindowRect($hwnd,[ref]$rect)){throw 'Editor bounds unavailable'}
+              $bitmap=[System.Drawing.Bitmap]::new(($rect.Right-$rect.Left),($rect.Bottom-$rect.Top))
+              $graphics=[System.Drawing.Graphics]::FromImage($bitmap)
+              $dc=$graphics.GetHdc()
+              try{$captured=[EditorEvidence]::PrintWindow($hwnd,$dc,2)}finally{$graphics.ReleaseHdc($dc);$graphics.Dispose()}
+              if(!$captured){$bitmap.Dispose();throw 'PrintWindow unavailable on CI desktop'}
+              $colors=@{}
+              for($y=8;$y -lt $bitmap.Height;$y+=19){for($x=8;$x -lt $bitmap.Width;$x+=19){$colors[$bitmap.GetPixel($x,$y).ToArgb()]=1}}
+              if($colors.Count -lt 8){$bitmap.Dispose();throw 'Editor capture appears blank'}
+              $bitmap.Save((Join-Path (Resolve-Path screenshots) "$($tab[1]).png"),[System.Drawing.Imaging.ImageFormat]::Png)
+              $bitmap.Dispose()
+            }
+          } finally { if(!$p.HasExited){Stop-Process -Id $p.Id -Force} }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BOER-Crosshair-interface-evidence
+          path: screenshots/*.png
+          if-no-files-found: ignore
       - name: Measure actual Windows paused tray idle
         shell: pwsh
         run: |
