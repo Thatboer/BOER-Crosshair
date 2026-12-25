@@ -734,8 +734,8 @@ void refreshGallery(){
     for(int j=0;j<12&&app.savedPage*12+j<static_cast<int>(savedMatches.size());++j)app.savedMap[j]=savedMatches[app.savedPage*12+j];
     for(int j=0;j<12;++j){
         auto b=control(IdPresetBase+j),bs=control(IdBrowseSaveBase+j),card=control(IdSavedCardBase+j),star=control(IdSavedStarBase+j);
-        if(app.browseMap[j]>=0){const auto&p=presets[app.browseMap[j]];bool already=std::any_of(app.saved.begin(),app.saved.end(),[&](const SavedDesign&d){return lower(d.name)==lower(p.name)&&sameStyle(d.style,p.style)&&!d.extra;});SetWindowTextW(b,p.name);SetWindowTextW(bs,already?L"✓ Saved":L"+ Save");EnableWindow(bs,!already);}
-        if(app.savedMap[j]>=0){const auto&d=app.saved[app.savedMap[j]];SetWindowTextW(card,d.name.c_str());SetWindowTextW(star,d.favorite?L"★ Favorite":L"☆ Favorite");}
+        if(app.browseMap[j]>=0){const auto&p=presets[app.browseMap[j]];bool already=std::any_of(app.saved.begin(),app.saved.end(),[&](const SavedDesign&d){return lower(d.name)==lower(p.name)&&sameStyle(d.style,p.style)&&!d.extra;});SetWindowTextW(b,p.name);SetWindowTextW(bs,already?L"Saved":L"Save");EnableWindow(bs,!already);}
+        if(app.savedMap[j]>=0){const auto&d=app.saved[app.savedMap[j]];SetWindowTextW(card,d.name.c_str());SetWindowTextW(star,d.favorite?L"Favorited":L"Favorite");}
         ShowWindow(b,app.page==1&&app.browseMap[j]>=0?SW_SHOW:SW_HIDE);ShowWindow(bs,app.page==1&&app.browseMap[j]>=0?SW_SHOW:SW_HIDE);
         ShowWindow(card,app.page==5&&app.savedMap[j]>=0?SW_SHOW:SW_HIDE);ShowWindow(star,app.page==5&&app.savedMap[j]>=0?SW_SHOW:SW_HIDE);if(app.page==1&&app.browseMap[j]>=0)SetWindowPos(bs,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);if(app.page==5&&app.savedMap[j]>=0)SetWindowPos(star,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
         InvalidateRect(b,nullptr,FALSE);InvalidateRect(card,nullptr,FALSE);
@@ -852,7 +852,7 @@ void addControls(){
     label(L"Browse",202,111,1040,39,app.heading);
     searchBox(IdSearch,202,161,504,L"Search built-in designs");categoryCombo(IdCategory,716,160,244,false);sortCombo(IdBrowseSort,970,160,274,false);
     make(L"STATIC",L"",SS_LEFT,202,200,1038,22,IdBrowseCount,0,app.smallFont);
-    for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;make(L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x,y,253,143,IdPresetBase+i);make(L"BUTTON",L"+ Save",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x+171,y+7,75,29,IdBrowseSaveBase+i);}
+    for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;make(L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x,y,253,143,IdPresetBase+i);make(L"BUTTON",L"Save",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x+171,y+7,75,29,IdBrowseSaveBase+i);}
     make(L"STATIC",L"No presets match. Try a different name or collection.",SS_CENTER|SS_NOPREFIX,350,358,745,36,IdBrowseEmpty,0,app.font);button(L"Clear search & filters",580,408,280,42,IdBrowseClear);
     button(L"Previous page",202,690,163,28,IdBrowsePrev);button(L"Next page",375,690,163,28,IdBrowseNext);button(L"Edit current reticle",812,690,210,28,IdBrowseEdit);button(L"Featured gallery",1032,690,212,28,IdGallery);
     app.buildingPage=2;
@@ -974,7 +974,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     }else if(id==IdLayerBaseCard||id==IdLayerExtraCard){drawLayerCard(d,id==IdLayerBaseCard?0:1);}
     else if((id>=IdBrowseSaveBase&&id<IdBrowseSaveBase+12)||(id>=IdSavedStarBase&&id<IdSavedStarBase+12)){
         bool disabled=(d.itemState&ODS_DISABLED)!=0,hover=app.hovered==d.hwndItem,pressed=(d.itemState&ODS_SELECTED)!=0;bool favorite=id>=IdSavedStarBase&&id<IdSavedStarBase+12&&app.savedMap[id-IdSavedStarBase]>=0&&app.saved[app.savedMap[id-IdSavedStarBase]].favorite;
-        FillRect(d.hDC,&r,app.panel);rounded(d.hDC,r,disabled?RGB(34,33,48):pressed?RGB(61,43,98):hover?RGB(50,43,73):RGB(28,27,40),favorite?RGB(114,92,170):hover?Accent:RGB(53,50,68),px(8));SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,disabled?Muted:favorite?Accent:Ink);auto old=SelectObject(d.hDC,app.smallFont);auto label=textOf(d.hwndItem,50);DrawTextW(d.hDC,label.c_str(),-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);SelectObject(d.hDC,old);
+        FillRect(d.hDC,&r,app.panel);rounded(d.hDC,r,disabled?RGB(34,33,48):pressed?RGB(61,43,98):hover?RGB(50,43,73):RGB(28,27,40),favorite?RGB(114,92,170):hover?Accent:RGB(53,50,68),px(8));SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,disabled?Muted:favorite?Accent:Ink);auto old=SelectObject(d.hDC,app.smallFont);auto label=textOf(d.hwndItem,50);r.left+=px(3);r.right-=px(3);Icon glyph=id>=IdSavedStarBase&&id<IdSavedStarBase+12?Icon::Star:disabled?Icon::Check:Icon::Plus;drawIconLabel(d.hDC,r,label,glyph,disabled?Muted:favorite?Accent:Ink,std::max(11,px(14)));SelectObject(d.hDC,old);
     }else if(id>=IdPresetBase&&id<IdPresetBase+12){
         int i=app.browseMap[id-IdPresetBase];if(i>=0&&i<static_cast<int>(gallery().size())){auto p=gallery()[i];drawDesignCard(d,p.name,p.style,{},sameStyle(baseEditing(),p.style)&&!extraEditing());}
     }else if(id>=IdSavedCardBase&&id<IdSavedCardBase+12){
@@ -1314,12 +1314,12 @@ int selfTest(bool showQuick=false){
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdPresetBase+3,BN_CLICKED),0);if(!sameStyle(editing(),gallery()[3].style))return 37;
     SetWindowTextW(control(IdSearch),L"no match for this query");refreshGallery();if(app.browseMap[0]!=-1||!IsWindowVisible(control(IdBrowseClear)))return 84;SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdBrowseClear,BN_CLICKED),0);if(app.browseMap[0]!=0)return 85;
     SetWindowTextW(control(IdSearch),L"Ice T");refreshGallery();if(app.browseMap[0]!=3||app.browseMap[1]!=-1)return 57;
-    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdBrowseSaveBase,BN_CLICKED),0);if(app.saved.size()!=1||app.saved[0].name!=L"Ice T"||!app.saved[0].favorite)return 58;if(IsWindowEnabled(control(IdBrowseSaveBase))||textOf(control(IdBrowseSaveBase))!=L"✓ Saved")return 104;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdBrowseSaveBase,BN_CLICKED),0);if(app.saved.size()!=1||app.saved[0].name!=L"Ice T"||!app.saved[0].favorite)return 58;if(IsWindowEnabled(control(IdBrowseSaveBase))||textOf(control(IdBrowseSaveBase))!=L"Saved")return 104;
     RECT cardRc{},actionRc{};GetWindowRect(control(IdPresetBase),&cardRc);GetWindowRect(control(IdBrowseSaveBase),&actionRc);if(actionRc.left<=cardRc.left||actionRc.right>=cardRc.right||actionRc.bottom>=cardRc.bottom||actionRc.top<=cardRc.top)return 105;
     SetWindowTextW(control(IdSearch),L"");refreshGallery();SendMessageW(control(IdBrowseSort),CB_SETCURSEL,1,0);SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdBrowseSort,CBN_SELCHANGE),0);if(std::wstring(gallery()[app.browseMap[0]].name)!=L"Amber circle")return 74;SendMessageW(control(IdBrowseSort),CB_SETCURSEL,0,0);SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdBrowseSort,CBN_SELCHANGE),0);SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdBrowseNext,BN_CLICKED),0);if(app.browseMap[0]!=12)return 68;SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdBrowsePrev,BN_CLICKED),0);
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSaved,BN_CLICKED),0);if(app.page!=5||app.savedMap[0]!=0)return 59;
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSavedCardBase,BN_CLICKED),0);if(!sameStyle(baseEditing(),app.saved[0].style))return 60;
-    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSavedStarBase,BN_CLICKED),0);if(app.saved[0].favorite)return 61;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSavedStarBase,BN_CLICKED),0);if(app.saved[0].favorite||textOf(control(IdSavedStarBase))!=L"Favorite")return 61;
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdTabDesign,BN_CLICKED),0);SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdLayerAdd,BN_CLICKED),0);if(!extraEditing()||app.selectedLayer!=1)return 62;
     SetDlgItemInt(app.editor,NumericBase,34,TRUE);readEditor();if(extraEditing()->length!=34||baseEditing().length==34)return 63;
     const auto beforeDrag=baseEditing();app.zoom=3;SendMessageW(app.preview,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(100,100));SendMessageW(app.preview,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(130,115));SendMessageW(app.preview,WM_LBUTTONUP,0,MAKELPARAM(130,115));
