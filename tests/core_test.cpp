@@ -43,5 +43,26 @@ int main() {
   assert(cleanProfileName(L"   Arcade Test  ")==L"Arcade Test");
   assert(cleanProfileName(L"\r\n\t ").empty());
   assert(cleanProfileName(std::wstring(60,L'x')).size()==48);
+  // Layers remain transparent, retain their own positions, and alpha-composite in stack order.
+  Reticle lower=defaults()[Sniper];lower.dotSize=8;lower.outline=0;lower.color=0xff0000;lower.opacity=50;
+  Reticle upper=lower;upper.color=0x0000ff;upper.opacity=50;
+  auto layered=renderLayers(lower,upper,64,64);
+  assert(layered[32*64+32]==0xc0400080u);
+  assert(renderLayers(lower,std::nullopt,64,64)==render(lower,64,64));
+  assert(renderLayers(lower,std::nullopt,63,65)==render(lower,63,65));
+  upper.offsetX=10;upper.offsetY=-7;upper.opacity=100;
+  auto shifted=renderLayers(lower,upper,64,64);
+  assert(shifted[32*64+32]==0x80800000u);
+  assert(shifted[25*64+42]==0xff0000ffu);
+  for(auto v:shifted){auto a=v>>24;assert(((v>>16)&255)<=a&&((v>>8)&255)<=a&&(v&255)<=a);}
+  upper.offsetX=200;upper.offsetY=200;
+  assert(renderLayers(lower,upper,64,64)==renderLayers(lower,std::nullopt,64,64));
+  upper.offsetX=32;upper.offsetY=0;
+  auto clipped=renderLayers(lower,upper,64,64);
+  assert(clipped[32*64+63]==0xff0000ffu);
+  assert(clipped[32*64+0]==0);
+  assert(renderLayers(lower,upper,0,64).empty());
+  assert(renderLayers(lower,upper,1025,64).empty());
   std::cout<<"Core geometry, masking, opacity, premultiplication, presets and policy tests passed.\n";
 }
+

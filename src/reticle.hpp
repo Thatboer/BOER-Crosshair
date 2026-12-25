@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <optional>
 
 namespace boer {
 constexpr int Canvas = 512;
@@ -103,6 +104,37 @@ inline std::vector<std::uint32_t> render(Reticle in,int width=Canvas,int height=
         }
     return pixels;
 }
+// Compose two visual reticles on a common, centered transparent canvas.
+inline std::uint32_t overPremultiplied(std::uint32_t src,std::uint32_t dst) {
+    const unsigned inv=255u-(src>>24);
+    auto channel=[&](unsigned shift){return std::min(255u,((src>>shift)&255u)+(((dst>>shift)&255u)*inv+127u)/255u);};
+    return (channel(24)<<24)|(channel(16)<<16)|(channel(8)<<8)|channel(0);
+}
+inline std::vector<std::uint32_t> renderLayers(const Reticle& base,const std::optional<Reticle>& extra,int width=Canvas,int height=Canvas) {
+    if(width<=0||height<=0||width>1024||height>1024)return {};
+    std::vector<std::uint32_t> result(static_cast<std::size_t>(width)*height);
+    const auto paint=[&](Reticle r){
+        r=clamp(r);
+        if(!r.opacity||!(r.top||r.bottom||r.left||r.right||r.dot||r.ring))return;
+        const float a=static_cast<float>(r.angle)*3.14159265358979323846f/180.f;
+        const float c=std::cos(a),s=std::sin(a);
+        const float cx=static_cast<float>(width)/2.f+static_cast<float>(r.offsetX),cy=static_cast<float>(height)/2.f+static_cast<float>(r.offsetY);
+        constexpr int extent=180;
+        for(int y=std::max(0,static_cast<int>(std::floor(cy))-extent);y<std::min(height,static_cast<int>(std::ceil(cy))+extent);++y)
+            for(int x=std::max(0,static_cast<int>(std::floor(cx))-extent);x<std::min(width,static_cast<int>(std::ceil(cx))+extent);++x){
+                const float dx=static_cast<float>(x)+.5f-cx,dy=static_cast<float>(y)+.5f-cy;
+                const float dist=signedDistance(r,c*dx+s*dy,c*dy-s*dx);
+                const float fill=coverage(dist),outline=coverage(dist-static_cast<float>(r.outline));
+                if(fill>0||outline>0){
+                    auto& dst=result[static_cast<std::size_t>(y)*width+x];
+                    dst=overPremultiplied(pixel(fill,outline,r.color,r.outlineColor,r.opacity),dst);
+                }
+            }
+    };
+    paint(base);
+    if(extra)paint(*extra);
+    return result;
+}
 inline std::uint32_t blend(std::uint32_t src,std::uint32_t bg) {
     unsigned a=src>>24, inv=255-a;
     auto channel=[&](unsigned sh){return std::min(255u,((src>>sh)&255u)+(((bg>>sh)&255u)*inv+127)/255);};
@@ -125,3 +157,4 @@ inline bool approved(const std::wstring& focused,const std::wstring& allowed) {
     return !focused.empty()&&!allowed.empty()&&!blocked(focused)&&!blocked(allowed)&&lower(focused)==lower(allowed);
 }
 }
+

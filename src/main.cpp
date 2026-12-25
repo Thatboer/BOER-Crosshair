@@ -21,10 +21,11 @@
 using namespace boer;
 namespace {
 constexpr UINT RefreshMsg=WM_APP+1, TrayMsg=WM_APP+2;
-constexpr const wchar_t* EditorTitle=L"BOER Crosshair 0.3.1 — BOER Studio";
+constexpr const wchar_t* EditorTitle=L"BOER Crosshair 0.4.0 — BOER Studio";
 constexpr int IdGame=100,IdWeapon=101,IdAdd=102,IdRemove=103,IdEnable=104,IdSave=105,
     IdReset=106,IdExport=107,IdImport=108,IdColorChoose=109,IdOutlineChoose=110,
-    IdApplyKeys=111,IdBg=112,IdZoom=113,IdStatus=114,IdQuit=115,IdRename=116,IdDuplicate=117,IdGallery=118,IdProfileExport=119,IdProfileImport=120,IdOnboarding=121,IdPath=122,IdState=123,IdTabDesign=130,IdTabGallery=131,IdTabProfiles=132,IdTabKeys=133,IdSlotBase=140,IdPresetBase=150;
+    IdApplyKeys=111,IdBg=112,IdZoom=113,IdStatus=114,IdQuit=115,IdRename=116,IdDuplicate=117,IdGallery=118,IdProfileExport=119,IdProfileImport=120,IdOnboarding=121,IdPath=122,IdState=123,IdTabDesign=130,IdTabGallery=131,IdTabProfiles=132,IdTabKeys=133,IdSlotBase=140,IdPresetBase=150,IdDiscover=370,IdSaved=371,IdSettings=162,IdSearch=163,IdCategory=164,IdSavedSearch=165,IdSavedCategory=166,IdSavedPrev=167,IdSavedNext=168,IdSavedCount=169,IdBrowseCount=170,IdSaveDesign=171,IdLayer=172,IdLayerAdd=173,IdLayerRemove=174,IdLayerCopy=175,IdCenter=176,IdSizeDown=177,IdSizeUp=178,IdPosLeft=179,IdPosRight=180,IdPosUp=181,IdPosDown=182,IdSavedDelete=183,IdSavedRename=184,IdDiscoverCount=185,IdDiscoverBrowse=186,IdDiscoverDesign=187,IdDiscoverSaved=188,IdDiscoverRandom=189;
+constexpr int IdBrowseSaveBase=400,IdSavedCardBase=420,IdSavedStarBase=440,IdFeaturedBase=460;
 constexpr int NumericBase=200, FlagBase=220, ColorID=240,OutlineColorID=241,HotkeyBase=250,NumericSpinBase=300,SliderBase=350;
 constexpr std::array<int,10> Minimum{1,0,1,1,2,0,0,0,-200,-200};
 constexpr std::array<int,10> Maximum{60,60,18,24,110,8,100,359,200,200};
@@ -51,7 +52,9 @@ struct Game {
     std::wstring path,name;
     std::array<Reticle,WeaponCount> styles=defaults();
     int active=0;
+    std::array<std::optional<Reticle>,WeaponCount> extra{};
 };
+struct SavedDesign {std::wstring name; Reticle style; std::optional<Reticle> extra; bool favorite=false;};
 struct App {
     HINSTANCE instance=nullptr;
     HWND editor=nullptr,preview=nullptr,overlay=nullptr,activeWindow=nullptr,quick=nullptr,quickPreview=nullptr,quickTarget=nullptr;
@@ -64,7 +67,9 @@ struct App {
     std::vector<std::array<int,4>> layoutBounds;
     std::vector<HWND> layoutControls;
     std::vector<int> layoutFonts,layoutPages;
-    int page=0,buildingPage=-1;
+    int page=0,buildingPage=-1,selectedLayer=0,savedPage=0,savedSelected=-1;
+    std::vector<SavedDesign> saved;
+    std::array<int,12> browseMap{},savedMap{};
     std::filesystem::path config;
     std::vector<Game> games{Game{L"",L"Default designer",defaults(),0}};
     std::array<WORD,KeyCount> keys=DefaultKeys;
@@ -72,6 +77,7 @@ struct App {
     bool enabled=false,loading=false,dirty=false,tray=false,layerReady=false,benchmark=false;
     NOTIFYICONDATAW notify{};
     Reticle rendered{};
+    std::optional<Reticle> renderedExtra;
     RECT renderedClip{};
 } app;
 bool sameStyle(const Reticle&a,const Reticle&b){
@@ -79,6 +85,7 @@ bool sameStyle(const Reticle&a,const Reticle&b){
     for(auto m:FlagMembers)if(a.*m!=b.*m)return false;
     return a.color==b.color&&a.outlineColor==b.outlineColor;
 }
+bool sameExtra(const std::optional<Reticle>&a,const std::optional<Reticle>&b){return a.has_value()==b.has_value()&&(!a||sameStyle(*a,*b));}
 HWND control(int id){return GetDlgItem(app.editor,id);}
 std::wstring textOf(HWND h,int limit=1024){
     if(!h)return L"";
@@ -128,10 +135,14 @@ bool writeStyle(const std::filesystem::path&p,const std::wstring&s,Reticle r){
 }
 std::wstring gameSection(int i){return L"Profile"+std::to_wstring(i);}
 std::wstring weaponSection(int i,int w){return gameSection(i)+L".Weapon"+std::to_wstring(w);}
+std::wstring extraSection(const std::wstring&s){return s+L".Layer2";}
+std::optional<Reticle> readExtra(const std::filesystem::path&p,const std::wstring&s){if(iniInt(p,s,L"ExtraLayer",0)!=1)return {};return readStyle(p,extraSection(s),Reticle{});}
+bool writeExtra(const std::filesystem::path&p,const std::wstring&s,const std::optional<Reticle>&r){return iniWrite(p,s,L"ExtraLayer",r?1:0)&&(!r||writeStyle(p,extraSection(s),*r));}
+std::wstring savedSection(int i){return L"Saved"+std::to_wstring(i);}
 void loadConfig(){
     app.games={Game{L"",L"Default designer",defaults(),0}};
     const auto&p=app.config;
-    for(int w=0;w<WeaponCount;++w)app.games[0].styles[w]=readStyle(p,weaponSection(0,w),app.games[0].styles[w]);
+    for(int w=0;w<WeaponCount;++w){app.games[0].styles[w]=readStyle(p,weaponSection(0,w),app.games[0].styles[w]);app.games[0].extra[w]=readExtra(p,weaponSection(0,w));}
     app.selectedWeapon=std::clamp(iniInt(p,L"General",L"DefaultWeapon",0),0,WeaponCount-1);
     app.games[0].active=app.selectedWeapon;
     app.background=std::clamp(iniInt(p,L"General",L"PreviewBackground",0),0,2);
@@ -143,13 +154,16 @@ void loadConfig(){
         if(path.empty()||blocked(path)||std::any_of(app.games.begin(),app.games.end(),[&](const Game&g){return approved(path,g.path);}))continue;
         auto name=cleanProfileName(iniRead(p,gameSection(i),L"Name",lastName(path)));
         Game g{path,name.empty()?lastName(path):name,defaults(),std::clamp(iniInt(p,gameSection(i),L"Weapon",0),0,WeaponCount-1)};
-        for(int w=0;w<WeaponCount;++w)g.styles[w]=readStyle(p,weaponSection(i,w),g.styles[w]);
+        for(int w=0;w<WeaponCount;++w){g.styles[w]=readStyle(p,weaponSection(i,w),g.styles[w]);g.extra[w]=readExtra(p,weaponSection(i,w));}
         app.games.push_back(std::move(g));
     }
     for(std::size_t i=0;i<app.keys.size();++i)app.keys[i]=static_cast<WORD>(std::clamp(iniInt(p,L"Hotkeys",HotkeyLabels[i],app.keys[i]),0,65535));
     app.selectedGame=std::clamp(iniInt(p,L"General",L"EditorProfile",0),0,static_cast<int>(app.games.size())-1);
     app.selectedWeapon=app.games[app.selectedGame].active;
-    app.enabled=false; // Every launch starts paused, intentionally.
+    app.enabled=false;app.selectedLayer=0;app.saved.clear();
+    const int savedCount=std::clamp(iniInt(p,L"General",L"SavedDesigns",0),0,48);
+    for(int i=0;i<savedCount;++i){auto section=savedSection(i);auto name=cleanProfileName(iniRead(p,section,L"Name"));if(!name.empty())app.saved.push_back({name,readStyle(p,section,Reticle{}),readExtra(p,section),iniInt(p,section,L"Favorite",0)==1});}
+    // Every launch starts paused, intentionally.
 }
 std::filesystem::path tempSibling(const std::filesystem::path& p) {
     return std::filesystem::path(p.wstring()+L".tmp-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
@@ -176,8 +190,10 @@ bool saveConfig(){
             ok=iniWrite(temporary,gameSection(static_cast<int>(i)),L"Path",g.path)&&ok;
             ok=iniWrite(temporary,gameSection(static_cast<int>(i)),L"Name",g.name)&&ok;
             ok=iniWrite(temporary,gameSection(static_cast<int>(i)),L"Weapon",g.active)&&ok;
-            for(int w=0;w<WeaponCount;++w)ok=writeStyle(temporary,weaponSection(static_cast<int>(i),w),g.styles[w])&&ok;
+            for(int w=0;w<WeaponCount;++w){auto section=weaponSection(static_cast<int>(i),w);ok=writeStyle(temporary,section,g.styles[w])&&writeExtra(temporary,section,g.extra[w])&&ok;}
         }
+        ok=iniWrite(temporary,L"General",L"SavedDesigns",static_cast<int>(app.saved.size()))&&ok;
+        for(std::size_t i=0;i<app.saved.size();++i){auto section=savedSection(static_cast<int>(i));const auto&d=app.saved[i];ok=iniWrite(temporary,section,L"Name",d.name)&&iniWrite(temporary,section,L"Favorite",d.favorite?1:0)&&writeStyle(temporary,section,d.style)&&writeExtra(temporary,section,d.extra)&&ok;}
         for(std::size_t i=0;i<app.keys.size();++i)ok=iniWrite(temporary,L"Hotkeys",HotkeyLabels[i],app.keys[i])&&ok;
         if(ok&&commitIni(temporary,app.config)){app.dirty=false;return true;}
         DeleteFileW(temporary.c_str());return false;
@@ -222,38 +238,39 @@ UINT modifiers(WORD key);
 void closeQuick(bool restore=false){HWND target=app.quickTarget;app.quickTarget=nullptr;if(app.quick){DestroyWindow(app.quick);app.quick=nullptr;app.quickPreview=nullptr;}if(restore&&target&&IsWindow(target)&&!IsIconic(target))SetForegroundWindow(target);}
 void quickRegistration(bool active){if(!active&&app.quickRegistered){UnregisterHotKey(app.editor,HotkeyBase+8);app.quickRegistered=false;}else if(active&&!app.quickRegistered){WORD k=app.keys[8];app.quickRegistered=RegisterHotKey(app.editor,HotkeyBase+8,modifiers(k),LOBYTE(k))!=FALSE;}}
 void hideOverlay(){closeQuick();quickRegistration(false);if(app.overlay)ShowWindow(app.overlay,SW_HIDE);app.activeWindow=nullptr;app.activeGame=-1;}
-bool displayOverlay(const Reticle& r,const RECT&bounds){
+bool displayOverlay(const Reticle& r,const RECT&bounds,const std::optional<Reticle>& extra={}){
     if(!app.overlay)return false;
-    const int cx=bounds.left+(bounds.right-bounds.left)/2+r.offsetX;
-    const int cy=bounds.top+(bounds.bottom-bounds.top)/2+r.offsetY;
-    POINT dest{cx-Canvas/2,cy-Canvas/2};
-    RECT clip{std::clamp(static_cast<int>(bounds.left-dest.x),0,Canvas),std::clamp(static_cast<int>(bounds.top-dest.y),0,Canvas),std::clamp(static_cast<int>(bounds.right-dest.x),0,Canvas),std::clamp(static_cast<int>(bounds.bottom-dest.y),0,Canvas)};
+    const int size=extra?768:Canvas;
+    const int cx=bounds.left+(bounds.right-bounds.left)/2+(extra?0:r.offsetX);
+    const int cy=bounds.top+(bounds.bottom-bounds.top)/2+(extra?0:r.offsetY);
+    POINT dest{cx-size/2,cy-size/2};
+    RECT clip{std::clamp(static_cast<int>(bounds.left-dest.x),0,size),std::clamp(static_cast<int>(bounds.top-dest.y),0,size),std::clamp(static_cast<int>(bounds.right-dest.x),0,size),std::clamp(static_cast<int>(bounds.bottom-dest.y),0,size)};
     if(clip.left>=clip.right||clip.top>=clip.bottom)return false;
-    if(app.layerReady&&sameStyle(r,app.rendered)&&EqualRect(&clip,&app.renderedClip)){
-        return SetWindowPos(app.overlay,HWND_TOPMOST,dest.x,dest.y,Canvas,Canvas,SWP_NOACTIVATE|SWP_SHOWWINDOW)!=FALSE;
+    if(app.layerReady&&sameStyle(r,app.rendered)&&sameExtra(extra,app.renderedExtra)&&EqualRect(&clip,&app.renderedClip)){
+        return SetWindowPos(app.overlay,HWND_TOPMOST,dest.x,dest.y,size,size,SWP_NOACTIVATE|SWP_SHOWWINDOW)!=FALSE;
     }
-    auto pixels=render(r);
+    auto pixels=extra?renderLayers(r,extra,size,size):render(r);
     if(pixels.empty())return false;
     bool visible=false;
-    for(int y=0;y<Canvas;++y)for(int x=0;x<Canvas;++x){auto&pixel=pixels[static_cast<std::size_t>(y)*Canvas+x];if(x<clip.left||x>=clip.right||y<clip.top||y>=clip.bottom)pixel=0;else visible=visible||pixel!=0;}
+    for(int y=0;y<size;++y)for(int x=0;x<size;++x){auto&pixel=pixels[static_cast<std::size_t>(y)*size+x];if(x<clip.left||x>=clip.right||y<clip.top||y>=clip.bottom)pixel=0;else visible=visible||pixel!=0;}
     if(!visible)return false;
     HDC screen=GetDC(nullptr);
     if(!screen)return false;
     HDC mem=CreateCompatibleDC(screen);
-    BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=Canvas;bi.bmiHeader.biHeight=-Canvas;
+    BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=size;bi.bmiHeader.biHeight=-size;
     bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
     void*bits=nullptr;HBITMAP bitmap=mem?CreateDIBSection(screen,&bi,DIB_RGB_COLORS,&bits,nullptr,0):nullptr;
     bool ok=false;
     if(bitmap&&bits){
         memcpy(bits,pixels.data(),pixels.size()*sizeof(std::uint32_t));
         HGDIOBJ previous=SelectObject(mem,bitmap);
-        SIZE size{Canvas,Canvas};POINT origin{0,0};BLENDFUNCTION mix{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
-        ok=UpdateLayeredWindow(app.overlay,screen,&dest,&size,mem,&origin,0,&mix,ULW_ALPHA)!=FALSE;
+        SIZE bitmapSize{size,size};POINT origin{0,0};BLENDFUNCTION mix{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+        ok=UpdateLayeredWindow(app.overlay,screen,&dest,&bitmapSize,mem,&origin,0,&mix,ULW_ALPHA)!=FALSE;
         SelectObject(mem,previous);
-        if(ok)ok=SetWindowPos(app.overlay,HWND_TOPMOST,dest.x,dest.y,Canvas,Canvas,SWP_NOACTIVATE|SWP_SHOWWINDOW)!=FALSE;
+        if(ok)ok=SetWindowPos(app.overlay,HWND_TOPMOST,dest.x,dest.y,size,size,SWP_NOACTIVATE|SWP_SHOWWINDOW)!=FALSE;
     }
     if(bitmap)DeleteObject(bitmap);if(mem)DeleteDC(mem);ReleaseDC(nullptr,screen);
-    if(ok){app.layerReady=true;app.rendered=r;app.renderedClip=clip;}
+    if(ok){app.layerReady=true;app.rendered=r;app.renderedExtra=extra;app.renderedClip=clip;}
     return ok;
 }
 void refreshOverlay(){
@@ -272,7 +289,7 @@ void refreshOverlay(){
     if(!ClientToScreen(fg,&tl)||!ClientToScreen(fg,&br)||br.x-tl.x<100||br.y-tl.y<100){hideOverlay();return;}
     rc={tl.x,tl.y,br.x,br.y};
     const auto&g=app.games[profile];const auto&r=g.styles[g.active];
-    if(!displayOverlay(r,rc)){hideOverlay();return;}
+    if(!displayOverlay(r,rc,g.extra[g.active])){hideOverlay();return;}
     app.activeWindow=fg;app.activeGame=profile;quickRegistration(true);
 }
 void CALLBACK eventHook(HWINEVENTHOOK,DWORD event,HWND h,LONG object,LONG child,DWORD,DWORD){
@@ -280,10 +297,15 @@ void CALLBACK eventHook(HWINEVENTHOOK,DWORD event,HWND h,LONG object,LONG child,
     if(event==EVENT_SYSTEM_FOREGROUND||event==EVENT_SYSTEM_MINIMIZESTART||event==EVENT_SYSTEM_MINIMIZEEND||(event==EVENT_OBJECT_LOCATIONCHANGE&&h==app.activeWindow&&object==OBJID_WINDOW&&child==CHILDID_SELF))
         PostMessageW(app.editor,RefreshMsg,0,0);
 }
-Reticle& editing(){return app.games[app.selectedGame].styles[app.selectedWeapon];}
+Reticle& baseEditing(){return app.games[app.selectedGame].styles[app.selectedWeapon];}
+std::optional<Reticle>& extraEditing(){return app.games[app.selectedGame].extra[app.selectedWeapon];}
+Reticle& editing(){return app.selectedLayer==1&&extraEditing()?*extraEditing():baseEditing();}
+void useDesign(const Reticle&r,const std::optional<Reticle>&extra={}){baseEditing()=r;extraEditing()=extra;app.selectedLayer=0;app.dirty=true;}
 void invalidateButtons(){for(int i=IdSlotBase;i<IdSlotBase+WeaponCount;++i)if(control(i))InvalidateRect(control(i),nullptr,FALSE);if(control(IdState))SetWindowTextW(control(IdState),app.enabled?L"ARMED • approved apps only":L"PAUSED • preview only");}
 void syncEditor(){
     app.loading=true;
+    if(!extraEditing())app.selectedLayer=0;
+    if(control(IdLayer)){SendMessageW(control(IdLayer),CB_RESETCONTENT,0,0);SendMessageW(control(IdLayer),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Layer 1 · Base"));if(extraEditing())SendMessageW(control(IdLayer),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Layer 2 · Overlay"));SendMessageW(control(IdLayer),CB_SETCURSEL,app.selectedLayer,0);EnableWindow(control(IdLayerAdd),!extraEditing());EnableWindow(control(IdLayerCopy),!extraEditing());EnableWindow(control(IdLayerRemove),extraEditing().has_value());}
     const auto&r=editing();
     SendMessageW(control(IdWeapon),CB_SETCURSEL,app.selectedWeapon,0);
     for(std::size_t i=0;i<Members.size();++i){SetDlgItemInt(app.editor,NumericBase+static_cast<int>(i),static_cast<UINT>(r.*Members[i]),TRUE);SendMessageW(control(NumericSpinBase+static_cast<int>(i)),UDM_SETPOS32,0,r.*Members[i]);}
@@ -331,8 +353,9 @@ void chooseGame(bool duplicate=false){
     std::wstring warning=L"Only approve an application if its publisher and the mode you use permit external crosshairs.\n\n"+p+L"\n\nThis app will remain paused until you enable it. Approve this exact executable?";
     if(MessageBoxW(app.editor,warning.c_str(),L"Confirm permitted overlay use",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return;
     const auto copied=duplicate?app.games[app.selectedGame].styles:app.games[0].styles;
+    const auto extras=duplicate?app.games[app.selectedGame].extra:app.games[0].extra;
     const int slot=duplicate?app.games[app.selectedGame].active:0;
-    app.games.push_back({p,lastName(p),copied,slot});
+    app.games.push_back({p,lastName(p),copied,slot,extras});app.selectedLayer=0;
     app.selectedGame=static_cast<int>(app.games.size())-1;app.selectedWeapon=slot;populateGames();syncEditor();
     app.dirty=true;if(saveConfig())setStatus(L"Application profile saved. Enable when permitted.");else setStatus(L"Profile added, but save failed.");
 }
@@ -395,7 +418,7 @@ INT_PTR CALLBACK galleryProc(HWND h,UINT msg,WPARAM w,LPARAM l){
 void openGallery(){
     GalleryState state{};
     if(DialogBoxParamW(app.instance,MAKEINTRESOURCEW(101),app.editor,galleryProc,reinterpret_cast<LPARAM>(&state))==IDOK){
-        editing()=gallery()[static_cast<std::size_t>(state.selected)].style;app.dirty=true;syncEditor();refreshOverlay();
+        useDesign(gallery()[static_cast<std::size_t>(state.selected)].style);syncEditor();refreshOverlay();
         setStatus(L"Preset applied to the selected weapon. Adjust or save as needed.");
     }
 }
@@ -423,24 +446,31 @@ void chooseColor(bool outline){
 std::wstring styleFileSection(int n){return L"Weapon"+std::to_wstring(n);}
 bool exportStyles(const std::filesystem::path& destination,bool wholeProfile){
     auto temporary=tempSibling(destination);ensureUnicodeIni(temporary);
-    bool ok=iniWrite(temporary,L"BOER",L"Version",1)&&iniWrite(temporary,L"BOER",L"Kind",wholeProfile?L"Profile":L"Reticle");
+    bool ok=iniWrite(temporary,L"BOER",L"Version",2)&&iniWrite(temporary,L"BOER",L"Kind",wholeProfile?L"Profile":L"Reticle");
     if(wholeProfile){
-        for(int w=0;w<WeaponCount;++w)ok=writeStyle(temporary,styleFileSection(w),app.games[app.selectedGame].styles[w])&&ok;
-    }else ok=writeStyle(temporary,L"Reticle",editing())&&ok;
+        for(int w=0;w<WeaponCount;++w){auto section=styleFileSection(w);ok=writeStyle(temporary,section,app.games[app.selectedGame].styles[w])&&writeExtra(temporary,section,app.games[app.selectedGame].extra[w])&&ok;}
+    }else ok=writeStyle(temporary,L"Reticle",baseEditing())&&writeExtra(temporary,L"Reticle",extraEditing())&&ok;
     if(ok&&commitIni(temporary,destination))return true;
     DeleteFileW(temporary.c_str());return false;
 }
-std::optional<std::array<Reticle,WeaponCount>> loadStyles(const std::filesystem::path&path,bool wholeProfile){
-    if(!validImportSize(path)||iniRead(path,L"BOER",L"Version")!=L"1")return {};
-    const auto kind=iniRead(path,L"BOER",L"Kind");
-    if(wholeProfile&&kind!=L"Profile")return {};
-    if(!wholeProfile&&!kind.empty()&&kind!=L"Reticle")return {};
-    auto result=app.games[app.selectedGame].styles;
-    if(wholeProfile){
-        for(int i=0;i<WeaponCount;++i){auto r=readStrictStyle(path,styleFileSection(i));if(!r)return {};result[i]=*r;}
-    }else{
-        auto r=readStrictStyle(path,L"Reticle");if(!r)return {};result[app.selectedWeapon]=*r;
-    }
+struct StyleBundle{
+    std::array<Reticle,WeaponCount> styles;
+    std::array<std::optional<Reticle>,WeaponCount> extras;
+    Reticle& operator[](int i){return styles[i];}
+};
+std::optional<StyleBundle> loadStyles(const std::filesystem::path&path,bool wholeProfile){
+    if(!validImportSize(path))return {};auto version=iniRead(path,L"BOER",L"Version");if(version!=L"1"&&version!=L"2")return {};
+    const auto kindName=iniRead(path,L"BOER",L"Kind");
+    if(wholeProfile&&kindName!=L"Profile")return {};
+    if(!wholeProfile&&!kindName.empty()&&kindName!=L"Reticle")return {};
+    StyleBundle result{app.games[app.selectedGame].styles,app.games[app.selectedGame].extra};
+    auto read=[&](int index,const std::wstring&section){
+        auto r=readStrictStyle(path,section);if(!r)return false;result.styles[index]=*r;result.extras[index].reset();
+        if(version==L"2"){auto flag=strictInt(iniRead(path,section,L"ExtraLayer"));if(!flag||(*flag!=0&&*flag!=1))return false;if(*flag){auto e=readStrictStyle(path,extraSection(section));if(!e)return false;result.extras[index]=*e;}}
+        return true;
+    };
+    if(wholeProfile){for(int i=0;i<WeaponCount;++i)if(!read(i,styleFileSection(i)))return {};}
+    else if(!read(app.selectedWeapon,L"Reticle"))return {};
     return result;
 }
 void transferStyle(bool exportMode,bool wholeProfile=false){
@@ -458,7 +488,7 @@ void transferStyle(bool exportMode,bool wholeProfile=false){
             auto imported=loadStyles(dest,wholeProfile);
             if(!imported){setStatus(L"Import rejected: invalid, missing or out-of-range values. Nothing changed.");return;}
             if(wholeProfile&&MessageBoxW(app.editor,L"Replace the visual reticle styles in all four weapon slots of the selected profile? No application permissions will change.",L"Import four-slot profile",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return;
-            app.games[app.selectedGame].styles=*imported;app.dirty=true;syncEditor();refreshOverlay();
+            app.games[app.selectedGame].styles=imported->styles;app.games[app.selectedGame].extra=imported->extras;app.selectedLayer=0;app.dirty=true;syncEditor();refreshOverlay();
             setStatus(wholeProfile?L"Four styles imported. Save when ready.":L"Reticle imported. Save when ready.");
         }
     }catch(...){setStatus(L"Style file could not be read or written.");}
@@ -502,11 +532,11 @@ void selectWeapon(int index,bool relative=false){
         if(GetForegroundWindow()!=app.editor)return;
         auto&g=app.games[app.selectedGame];int old=app.selectedWeapon;
         app.selectedWeapon=relative?(old+index+WeaponCount)%WeaponCount:std::clamp(index,0,WeaponCount-1);
-        g.active=app.selectedWeapon;syncEditor();app.dirty=true;return;
+        g.active=app.selectedWeapon;app.selectedLayer=0;syncEditor();app.dirty=true;return;
     }
     auto&g=app.games[app.activeGame];
     g.active=relative?(g.active+index+WeaponCount)%WeaponCount:std::clamp(index,0,WeaponCount-1);
-    if(app.selectedGame==app.activeGame){app.selectedWeapon=g.active;syncEditor();}
+    if(app.selectedGame==app.activeGame){app.selectedWeapon=g.active;app.selectedLayer=0;syncEditor();}
     app.dirty=true;refreshOverlay();
     // Save on explicit Save/close, not on every hotkey; no extra disk work during a game.
 }
@@ -525,7 +555,7 @@ void trayMenu(){
     if(cmd)PostMessageW(app.editor,WM_COMMAND,MAKEWPARAM(cmd,0),0);
     PostMessageW(app.editor,WM_NULL,0,0);
 }
-constexpr int BaseWidth=1040,BaseHeight=690;
+constexpr int BaseWidth=1280,BaseHeight=786;
 int px(int logical){return MulDiv(logical,static_cast<int>(app.layoutDpi),96);}
 void refreshFonts(){
     HFONT oldFont=app.font,oldHead=app.heading,oldSmall=app.smallFont;
@@ -568,113 +598,216 @@ void label(const wchar_t*t,int x,int y,int w,int h=20,HFONT f=nullptr){make(L"ST
 void button(const wchar_t*t,int x,int y,int w,int h,int id){make(L"BUTTON",t,WS_TABSTOP|BS_OWNERDRAW,x,y,w,h,id);}
 void combo(int id,int x,int y,int w){make(WC_COMBOBOXW,L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,x,y,w,300,id);}
 void numeric(int i,int x,int y){
-    label(Fields[i],x,y+4,112);
-    auto slider=make(TRACKBAR_CLASSW,L"",WS_TABSTOP|TBS_NOTICKS|TBS_HORZ,x+108,y-1,112,29,SliderBase+i);
+    label(Fields[i],x,y+4,110);
+    auto slider=make(TRACKBAR_CLASSW,L"",WS_TABSTOP|TBS_NOTICKS|TBS_HORZ,x+107,y-1,82,28,SliderBase+i);
     SendMessageW(slider,TBM_SETRANGEMIN,FALSE,Minimum[i]);SendMessageW(slider,TBM_SETRANGEMAX,TRUE,Maximum[i]);
-    make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,x+225,y,48,26,NumericBase+i,WS_EX_CLIENTEDGE);
+    make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,x+192,y,43,25,NumericBase+i,WS_EX_CLIENTEDGE);
     SendMessageW(control(NumericBase+i),EM_SETLIMITTEXT,5,0);
-    auto spin=make(UPDOWN_CLASSW,L"",UDS_SETBUDDYINT|UDS_ARROWKEYS|UDS_NOTHOUSANDS,x+273,y,16,26,NumericSpinBase+i);
+    auto spin=make(UPDOWN_CLASSW,L"",UDS_SETBUDDYINT|UDS_ARROWKEYS|UDS_NOTHOUSANDS,x+235,y,16,25,NumericSpinBase+i);
     SendMessageW(spin,UDM_SETBUDDY,reinterpret_cast<WPARAM>(control(NumericBase+i)),0);
     SendMessageW(spin,UDM_SETRANGE32,Minimum[i],Maximum[i]);
 }
+int navPage(int id){switch(id){case IdTabDesign:return 0;case IdTabGallery:return 1;case IdTabProfiles:return 2;case IdTabKeys:return 3;case IdDiscover:return 4;case IdSaved:return 5;case IdSettings:return 6;default:return -1;}}
+int kind(const Reticle&r){return r.ring?3:(r.top||r.bottom||r.left||r.right)?2:1;}
+bool matchesName(const std::wstring&name,const std::wstring&query){return lower(name).find(lower(query))!=std::wstring::npos;}
+void refreshGallery(){
+    const auto presets=gallery();app.browseMap.fill(-1);app.savedMap.fill(-1);
+    const auto q=textOf(control(IdSearch),64),sq=textOf(control(IdSavedSearch),64);
+    const int category=std::max(0,static_cast<int>(SendMessageW(control(IdCategory),CB_GETCURSEL,0,0)));
+    const int sc=std::max(0,static_cast<int>(SendMessageW(control(IdSavedCategory),CB_GETCURSEL,0,0)));
+    int n=0;std::vector<int> savedMatches;
+    for(int i=0;i<12;++i)if(matchesName(presets[i].name,q)&&(category==0||kind(presets[i].style)==category))app.browseMap[n++]=i;
+    for(int i=0;i<static_cast<int>(app.saved.size());++i){const auto&d=app.saved[i];if(matchesName(d.name,sq)&&(sc==0||(sc==1&&d.favorite)||(sc>=2&&kind(d.style)==sc-1)))savedMatches.push_back(i);}
+    int pages=std::max(1,(static_cast<int>(savedMatches.size())+11)/12);app.savedPage=std::clamp(app.savedPage,0,pages-1);
+    for(int j=0;j<12&&app.savedPage*12+j<static_cast<int>(savedMatches.size());++j)app.savedMap[j]=savedMatches[app.savedPage*12+j];
+    for(int j=0;j<12;++j){
+        auto b=control(IdPresetBase+j),bs=control(IdBrowseSaveBase+j),card=control(IdSavedCardBase+j),star=control(IdSavedStarBase+j);
+        if(app.browseMap[j]>=0){SetWindowTextW(b,presets[app.browseMap[j]].name);SetWindowTextW(bs,L"+ Save to library");}
+        if(app.savedMap[j]>=0){const auto&d=app.saved[app.savedMap[j]];SetWindowTextW(card,d.name.c_str());SetWindowTextW(star,d.favorite?L"★ Favorite":L"☆ Favorite");}
+        ShowWindow(b,app.page==1&&app.browseMap[j]>=0?SW_SHOW:SW_HIDE);ShowWindow(bs,app.page==1&&app.browseMap[j]>=0?SW_SHOW:SW_HIDE);
+        ShowWindow(card,app.page==5&&app.savedMap[j]>=0?SW_SHOW:SW_HIDE);ShowWindow(star,app.page==5&&app.savedMap[j]>=0?SW_SHOW:SW_HIDE);
+        InvalidateRect(b,nullptr,FALSE);InvalidateRect(card,nullptr,FALSE);
+    }
+    auto message=std::to_wstring(n)+L" original designs  •  Click a card to apply";
+    SetWindowTextW(control(IdBrowseCount),message.c_str());
+    auto count=std::to_wstring(savedMatches.size())+L" designs  •  Page "+std::to_wstring(app.savedPage+1)+L" / "+std::to_wstring(pages);
+    if(savedMatches.empty())count=L"No matching saved designs. Save one from Browse or Designer.";
+    SetWindowTextW(control(IdSavedCount),count.c_str());EnableWindow(control(IdSavedPrev),app.savedPage>0);EnableWindow(control(IdSavedNext),app.savedPage+1<pages);
+    int favorites=static_cast<int>(std::count_if(app.saved.begin(),app.saved.end(),[](const SavedDesign&d){return d.favorite;}));
+    auto metrics=L"12 original designs     •     "+std::to_wstring(app.saved.size())+L" saved locally     •     "+std::to_wstring(favorites)+L" favorites";
+    SetWindowTextW(control(IdDiscoverCount),metrics.c_str());
+    EnableWindow(control(IdSavedRename),app.savedSelected>=0&&app.savedSelected<static_cast<int>(app.saved.size()));
+    EnableWindow(control(IdSavedDelete),app.savedSelected>=0&&app.savedSelected<static_cast<int>(app.saved.size()));
+}
+void storeDesign(std::wstring name,Reticle r,std::optional<Reticle> extra,bool favorite,bool prompt){
+    if(prompt){RenameState state{name};if(DialogBoxParamW(app.instance,MAKEINTRESOURCEW(100),app.editor,renameProc,reinterpret_cast<LPARAM>(&state))!=IDOK)return;name=state.name;}
+    if(app.saved.size()>=48){setStatus(L"Local library has reached its 48-design limit. Remove an old design first.");return;}
+    auto same=std::find_if(app.saved.begin(),app.saved.end(),[&](const SavedDesign&d){return lower(d.name)==lower(name);});
+    if(same!=app.saved.end()){if(!prompt&&sameStyle(same->style,r)&&sameExtra(same->extra,extra)){same->favorite=true;app.dirty=true;setStatus(saveConfig()?L"Already saved. Added to Favorites.":L"Could not save favorite.");refreshGallery();return;}setStatus(L"Choose a unique design name.");return;}
+    app.saved.push_back({name,r,extra,favorite});app.dirty=true;app.savedSelected=static_cast<int>(app.saved.size())-1;
+    setStatus(saveConfig()?L"Saved to your local design library.":L"Design kept in memory; could not save.");refreshGallery();
+}
+void renameSaved(){
+    if(app.savedSelected<0||app.savedSelected>=static_cast<int>(app.saved.size()))return;
+    RenameState state{app.saved[app.savedSelected].name};if(DialogBoxParamW(app.instance,MAKEINTRESOURCEW(100),app.editor,renameProc,reinterpret_cast<LPARAM>(&state))!=IDOK)return;
+    for(int i=0;i<static_cast<int>(app.saved.size());++i)if(i!=app.savedSelected&&lower(app.saved[i].name)==lower(state.name)){setStatus(L"Choose a unique design name.");return;}
+    app.saved[app.savedSelected].name=state.name;app.dirty=true;setStatus(saveConfig()?L"Design renamed.":L"Rename could not be saved.");refreshGallery();
+}
+void deleteSaved(){
+    if(app.savedSelected<0||app.savedSelected>=static_cast<int>(app.saved.size()))return;
+    if(MessageBoxW(app.editor,L"Remove the selected copy from your saved library? Active profile settings will remain unchanged.",L"Remove saved design",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return;
+    app.saved.erase(app.saved.begin()+app.savedSelected);app.savedSelected=-1;app.dirty=true;setStatus(saveConfig()?L"Saved design removed.":L"Could not save library.");refreshGallery();
+}
+void scaleSelected(double scale){auto&r=editing();for(int i:{0,1,2,3,4,5}){auto member=Members[i];int old=r.*member;int v=static_cast<int>(std::lround(old*scale));if(v==old&&old>0)v+=scale>1?1:-1;r.*member=v;}r=clamp(r);app.dirty=true;syncEditor();refreshOverlay();setStatus(L"Selected layer size changed.");}
+void moveSelected(int id){auto&r=editing();if(id==IdCenter)r.offsetX=r.offsetY=0;else if(id==IdPosLeft)r.offsetX-=1;else if(id==IdPosRight)r.offsetX+=1;else if(id==IdPosUp)r.offsetY-=1;else if(id==IdPosDown)r.offsetY+=1;r=clamp(r);app.dirty=true;syncEditor();refreshOverlay();setStatus(L"Selected layer position changed.");}
 void showPage(int page){
-    if(page<0||page>3)return;
+    if(page<0||page>6)return;
     app.page=page;
     for(std::size_t i=0;i<app.layoutControls.size();++i)
         if(app.layoutPages[i]>=0)ShowWindow(app.layoutControls[i],app.layoutPages[i]==page?SW_SHOW:SW_HIDE);
-    for(int i=IdTabDesign;i<=IdTabKeys;++i)InvalidateRect(control(i),nullptr,FALSE);
-    InvalidateRect(app.editor,nullptr,TRUE);
+    for(int id:{IdDiscover,IdTabGallery,IdSaved,IdTabDesign,IdTabProfiles,IdTabKeys,IdSettings})InvalidateRect(control(id),nullptr,FALSE);
+    refreshGallery();InvalidateRect(app.editor,nullptr,TRUE);
+}
+void categoryCombo(int id,int x,int y,int w,bool saved){
+    combo(id,x,y,w);for(auto t:{L"All designs",L"Minimal / dots",L"Classic / lines",L"Rings"})SendMessageW(control(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
+    if(saved)SendMessageW(control(id),CB_INSERTSTRING,1,reinterpret_cast<LPARAM>(L"Favorites"));
+    SendMessageW(control(id),CB_SETCURSEL,0,0);
+}
+void searchBox(int id,int x,int y,int w,const wchar_t*hint){
+    auto e=make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL,x,y,w,32,id,WS_EX_CLIENTEDGE);
+    SendMessageW(e,EM_SETLIMITTEXT,64,0);SendMessageW(e,EM_SETCUEBANNER,TRUE,reinterpret_cast<LPARAM>(hint));
 }
 void addControls(){
     app.loading=true;
-    label(L"BOER Crosshair",25,14,440,42,app.heading);
-    label(L"STUDIO  /  RETICLE EDITOR  /  v0.3.1 PREVIEW",27,59,350,18,app.smallFont);
-    make(L"STATIC",L"PAUSED • preview only",SS_LEFT,716,26,300,25,IdState,0,app.smallFont);
-    button(L"Quick start",888,55,128,30,IdOnboarding);
-    label(L"01   APPLICATION",27,107,300,20,app.smallFont);
-    combo(IdGame,26,131,355);
-    make(L"STATIC",L"",SS_PATHELLIPSIS,27,160,353,20,IdPath,0,app.smallFont);
-    label(L"02   WEAPON SLOT",27,192,300,20,app.smallFont);
-    combo(IdWeapon,26,214,355);
-    for(auto t:Weapons)SendMessageW(control(IdWeapon),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
-    ShowWindow(control(IdWeapon),SW_HIDE);
-    for(int i=0;i<WeaponCount;++i)button(Weapons[i],26+i*90,217,85,31,IdSlotBase+i);
-    label(L"03   LIVE PREVIEW",27,269,300,20,app.smallFont);
-    app.preview=make(L"BoerPreview",L"",0,26,293,355,235,0);
-    combo(IdBg,26,536,218);
-    for(auto t:{L"Dark grid",L"Light",L"Neutral gray"})SendMessageW(control(IdBg),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
-    SendMessageW(control(IdBg),CB_SETCURSEL,app.background,0);
-    combo(IdZoom,254,536,127);
-    for(auto t:{L"Actual 1×",L"Zoom 2×",L"Zoom 3×"})SendMessageW(control(IdZoom),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
-    SendMessageW(control(IdZoom),CB_SETCURSEL,app.zoom-1,0);
-    make(L"BUTTON",L"Enable overlay for approved apps",WS_TABSTOP|BS_AUTOCHECKBOX,26,579,355,27,IdEnable);
-    label(L"Only appears in an approved foreground app.",27,610,355,20,app.smallFont);
-    button(L"Design",410,107,143,40,IdTabDesign);button(L"Presets",563,107,143,40,IdTabGallery);
-    button(L"Profiles",716,107,143,40,IdTabProfiles);button(L"Shortcuts",869,107,143,40,IdTabKeys);
+    label(L"BOER",24,17,145,39,app.heading);label(L"CROSSHAIR STUDIO",26,58,150,20,app.smallFont);
+    label(L"LIBRARY",26,107,145,20,app.smallFont);
+    button(L"Discover",18,135,153,43,IdDiscover);button(L"Browse",18,184,153,43,IdTabGallery);button(L"Saved designs",18,233,153,43,IdSaved);
+    label(L"WORKSPACE",26,305,145,21,app.smallFont);
+    button(L"Designer",18,334,153,43,IdTabDesign);button(L"App profiles",18,383,153,43,IdTabProfiles);button(L"Keybinds",18,432,153,43,IdTabKeys);
+    label(L"SYSTEM",26,503,145,21,app.smallFont);
+    button(L"Settings",18,532,153,43,IdSettings);button(L"Quick start",18,581,153,43,IdOnboarding);
+    label(L"v0.4 PREVIEW",26,714,145,20,app.smallFont);
+    label(L"APPLICATION",202,18,330,20,app.smallFont);
+    combo(IdGame,202,42,330);make(L"STATIC",L"",SS_PATHELLIPSIS,202,76,330,18,IdPath,0,app.smallFont);
+    label(L"WEAPON SLOT",553,18,370,20,app.smallFont);
+    combo(IdWeapon,552,42,370);for(auto t:Weapons)SendMessageW(control(IdWeapon),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));ShowWindow(control(IdWeapon),SW_HIDE);
+    for(int i=0;i<WeaponCount;++i)button(Weapons[i],552+i*94,41,89,32,IdSlotBase+i);
+    make(L"STATIC",L"PAUSED • preview only",SS_LEFT,948,19,300,20,IdState,0,app.smallFont);
+    make(L"BUTTON",L"Enable approved overlays",WS_TABSTOP|BS_AUTOCHECKBOX,948,43,300,30,IdEnable);
     app.buildingPage=0;
-    label(L"SHAPE, SIZE & POSITION",418,169,584,22,app.smallFont);
-    for(int i=0;i<10;++i)numeric(i,418+(i%2)*300,199+(i/2)*42);
-    label(L"COMPONENTS",418,416,520,22,app.smallFont);
-    for(int i=0;i<6;++i)make(L"BUTTON",Flags[i],WS_TABSTOP|BS_AUTOCHECKBOX,418+(i%3)*195,445+(i/3)*32,185,26,FlagBase+i);
-    label(L"COLORS",418,519,550,20,app.smallFont);
-    label(L"Fill",418,550,70);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,482,546,104,32,ColorID,WS_EX_CLIENTEDGE);
-    button(L"Choose",594,546,94,32,IdColorChoose);
-    label(L"Outline",718,550,70);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,793,546,104,32,OutlineColorID,WS_EX_CLIENTEDGE);
-    button(L"Choose",905,546,104,32,IdOutlineChoose);
+    label(L"Designer",202,111,530,39,app.heading);
+    label(L"Compose a reticle using editable visual layers.",204,151,520,22);
+    app.preview=make(L"BoerPreview",L"",0,202,183,530,400,0);
+    combo(IdBg,202,594,242);for(auto t:{L"Dark grid",L"Light",L"Neutral gray"})SendMessageW(control(IdBg),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
+    SendMessageW(control(IdBg),CB_SETCURSEL,app.background,0);
+    combo(IdZoom,454,594,142);for(auto t:{L"Actual 1×",L"Zoom 2×",L"Zoom 3×"})SendMessageW(control(IdZoom),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));SendMessageW(control(IdZoom),CB_SETCURSEL,app.zoom-1,0);
+    button(L"Save design",606,591,126,31,IdSaveDesign);
+    label(L"LAYERS",204,639,530,20,app.smallFont);combo(IdLayer,202,660,250);
+    button(L"+ Layer",460,659,87,30,IdLayerAdd);button(L"Duplicate",554,659,88,30,IdLayerCopy);button(L"Remove",649,659,83,30,IdLayerRemove);
+    label(L"LAYER PROPERTIES",752,124,502,24,app.smallFont);
+    for(int i=0;i<10;++i)numeric(i,752+(i%2)*258,166+(i/2)*40);
+    label(L"COMPONENTS",752,377,502,22,app.smallFont);
+    for(int i=0;i<6;++i)make(L"BUTTON",Flags[i],WS_TABSTOP|BS_AUTOCHECKBOX,752+(i%3)*170,406+(i/3)*34,163,27,FlagBase+i);
+    label(L"COLORS & OUTLINE",752,484,502,22,app.smallFont);
+    label(L"Fill",752,519,75);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,816,516,92,31,ColorID,WS_EX_CLIENTEDGE);
+    button(L"Choose",915,516,110,31,IdColorChoose);
+    label(L"Outline",752,560,75);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,816,557,92,31,OutlineColorID,WS_EX_CLIENTEDGE);
+    button(L"Choose",915,557,110,31,IdOutlineChoose);
     SendMessageW(control(ColorID),EM_SETLIMITTEXT,7,0);SendMessageW(control(OutlineColorID),EM_SETLIMITTEXT,7,0);
-    button(L"Reset selected slot",418,595,180,31,IdReset);
+    button(L"Reset selected layer",752,611,210,34,IdReset);
+    label(L"Changes update the live canvas immediately.",752,660,500,24,app.smallFont);
     app.buildingPage=1;
-    label(L"ORIGINAL PRESETS  /  click to apply to selected slot",418,169,590,22,app.smallFont);
-    for(int i=0;i<12;++i)button(gallery()[i].name,418+(i%4)*149,202+(i/4)*122,139,112,IdPresetBase+i);
-    label(L"Fine-tune any preset in Design. Changes stay in the selected slot.",418,578,590,25,app.smallFont);
-    button(L"Open larger gallery",418,610,180,28,IdGallery);
+    label(L"Browse",202,111,1040,39,app.heading);
+    searchBox(IdSearch,202,161,655,L"Search built-in designs");categoryCombo(IdCategory,876,160,365,false);
+    make(L"STATIC",L"",SS_LEFT,202,200,1038,22,IdBrowseCount,0,app.smallFont);
+    for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;button(L"",x,y,253,110,IdPresetBase+i);button(L"+ Save to library",x,y+111,253,28,IdBrowseSaveBase+i);}
+    button(L"Open larger gallery",202,690,190,28,IdGallery);
     app.buildingPage=2;
-    label(L"APPLICATION PROFILES",418,172,580,22,app.smallFont);
-    label(L"Add a specific executable only when its publisher permits overlays.",418,204,590,42);
-    button(L"+ Add permitted application",418,255,285,42,IdAdd);
-    button(L"Remove selected profile",718,255,290,42,IdRemove);
-    button(L"Rename selected profile",418,307,285,37,IdRename);button(L"Duplicate to approved app",718,307,290,37,IdDuplicate);
-    label(L"PORTABLE RETICLE FILES",418,377,580,22,app.smallFont);
-    label(L"Export visual settings without executable paths or overlay permissions.",418,409,590,38);
-    button(L"Export selected slot",418,455,285,38,IdExport);button(L"Import selected slot",718,455,290,38,IdImport);
-    button(L"Export all four slots",418,505,285,38,IdProfileExport);button(L"Import all four slots",718,505,290,38,IdProfileImport);
-    label(L"Fortnite / Call of Duty excluded. The designer is always available.",418,583,590,36,app.smallFont);
+    label(L"Application profiles",202,111,1040,39,app.heading);
+    label(L"Choose an exact executable only if its publisher and mode permit overlays.",204,164,1020,28);
+    button(L"+ Add permitted application",202,216,350,52,IdAdd);button(L"Remove selected profile",566,216,350,52,IdRemove);
+    button(L"Rename selected profile",202,282,350,45,IdRename);button(L"Duplicate to approved app",566,282,350,45,IdDuplicate);
+    label(L"IMPORT AND EXPORT",204,359,1010,24,app.smallFont);
+    label(L"Transfer your designs without sharing executable paths or overlay permissions.",204,396,1010,30);
+    button(L"Export selected slot",202,438,350,45,IdExport);button(L"Import selected slot",566,438,350,45,IdImport);
+    button(L"Export all four slots",202,497,350,45,IdProfileExport);button(L"Import all four slots",566,497,350,45,IdProfileImport);
+    label(L"Fortnite and Call of Duty paths are excluded. The designer is always available.",204,590,1010,40,app.smallFont);
     app.buildingPage=3;
-    label(L"GLOBAL SHORTCUTS  /  controls BOER only",418,169,580,22,app.smallFont);
-    label(L"Choose a key combination, then Apply. Conflicts restore your last working set.",418,199,590,43);
+    label(L"Keybinds",202,111,1040,39,app.heading);
+    label(L"Choose a key combination, then Apply. Conflicts restore the last working set.",204,163,1030,30);
+    label(L"ACTION",204,220,300,28,app.smallFont);label(L"KEYBOARD SHORTCUT",615,220,300,28,app.smallFont);
     for(int i=0;i<KeyCount;++i){
-        int x=418+(i%2)*300,y=245+(i/2)*51;
-        label(HotkeyLabels[i],x,y+4,141);
-        make(HOTKEY_CLASSW,L"",WS_TABSTOP,x+145,y,145,34,HotkeyBase+i,WS_EX_CLIENTEDGE);
+        int y=255+i*43;label(HotkeyLabels[i],204,y+6,390);
+        make(HOTKEY_CLASSW,L"",WS_TABSTOP,615,y,330,32,HotkeyBase+i,WS_EX_CLIENTEDGE);
         SendMessageW(control(HotkeyBase+i),HKM_SETHOTKEY,app.keys[i],0);
         SendMessageW(control(HotkeyBase+i),HKM_SETRULES,HKCOMB_NONE,MAKELPARAM(HOTKEYF_CONTROL|HOTKEYF_SHIFT,0));
     }
-    button(L"Apply shortcuts",418,518,236,40,IdApplyKeys);
-    label(L"Close to tray to edit later without closing your approved app.",418,565,580,42,app.smallFont);
+    button(L"Apply shortcuts",202,663,240,39,IdApplyKeys);label(L"Ctrl+E quick editor works only in an approved foreground app.",460,673,720,25,app.smallFont);
+    app.buildingPage=4;
+    label(L"Discover",202,111,1040,39,app.heading);label(L"Make your crosshair yours.",204,169,1040,39,app.heading);
+    label(L"An offline studio of original reticles and your own saved creations.",204,217,1023,28);
+    make(L"STATIC",L"",SS_LEFT,204,252,1015,25,IdDiscoverCount,0,app.smallFont);
+    button(L"Browse designs",202,297,253,44,IdDiscoverBrowse);button(L"Open designer",465,297,253,44,IdDiscoverDesign);button(L"Your saved designs",728,297,253,44,IdDiscoverSaved);button(L"Try a random preset",991,297,253,44,IdDiscoverRandom);
+    label(L"FEATURED ORIGINALS",204,377,1038,24,app.smallFont);
+    for(int i=0;i<4;++i)button(L"",202+i*263,412,253,214,IdFeaturedBase+i);
+    label(L"Locally stored • No accounts, tracking, or fabricated community statistics.",204,654,1023,26,app.smallFont);
+    app.buildingPage=5;
+    label(L"Saved designs",202,111,1040,39,app.heading);
+    searchBox(IdSavedSearch,202,161,655,L"Search your collection");categoryCombo(IdSavedCategory,876,160,365,true);
+    make(L"STATIC",L"",SS_LEFT,202,200,1038,22,IdSavedCount,0,app.smallFont);
+    for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;button(L"",x,y,253,110,IdSavedCardBase+i);button(L"",x,y+111,253,28,IdSavedStarBase+i);}
+    button(L"Previous page",202,690,163,28,IdSavedPrev);button(L"Next page",375,690,163,28,IdSavedNext);
+    button(L"Rename selected",812,690,207,28,IdSavedRename);button(L"Delete selected",1029,690,215,28,IdSavedDelete);
+    app.buildingPage=6;
+    label(L"Settings",202,111,1040,39,app.heading);
+    label(L"DISPLAY",204,169,1010,25,app.smallFont);
+    label(L"Windowed / borderless native overlay",204,208,1010,32);
+    label(L"Tracks only an explicitly approved foreground app and its client-area center. Exclusive fullscreen is not supported.",204,244,1000,48,app.smallFont);
+    label(L"POSITION & SIZE  /  current layer",204,316,1010,25,app.smallFont);
+    label(L"Scale geometry",204,357,300,30);button(L"Smaller",560,350,136,38,IdSizeDown);button(L"Larger",706,350,136,38,IdSizeUp);
+    label(L"Position X",204,409,300,30);button(L"Move left",560,402,136,38,IdPosLeft);button(L"Move right",706,402,136,38,IdPosRight);
+    label(L"Position Y",204,461,300,30);button(L"Move up",560,454,136,38,IdPosUp);button(L"Move down",706,454,136,38,IdPosDown);
+    button(L"Center selected layer",560,508,282,38,IdCenter);
+    label(L"STARTUP & PRIVACY",204,583,1010,25,app.smallFont);
+    label(L"Always starts paused. Preferences and designs are stored on this device; no network or capture access.",204,619,995,49,app.smallFont);
     app.buildingPage=-1;
-    make(L"STATIC",L"Paused • add an approved app; preview is always available.",SS_LEFT,26,654,725,28,IdStatus,0,app.smallFont);
-    button(L"Save profiles",766,648,150,34,IdSave);
-    button(L"Exit",926,648,86,34,IdQuit);
-    populateGames();syncEditor();showPage(0);
+    make(L"STATIC",L"Paused • add an approved app; preview is always available.",SS_LEFT,202,744,750,27,IdStatus,0,app.smallFont);
+    button(L"Save settings",970,735,170,37,IdSave);button(L"Exit",1150,735,92,37,IdQuit);
+    populateGames();syncEditor();showPage(4);
 }
+void drawDesignCard(const DRAWITEMSTRUCT&d,const std::wstring&name,const Reticle&r,const std::optional<Reticle>&extra,bool selected){
+    RECT rc=d.rcItem;HBRUSH bg=CreateSolidBrush(selected?RGB(51,37,80):RGB(29,30,42)),edge=CreateSolidBrush(selected?Accent:RGB(53,54,76));
+    FillRect(d.hDC,&rc,bg);FrameRect(d.hDC,&rc,edge);DeleteObject(bg);DeleteObject(edge);
+    const int dim=extra?768:160;auto pixels=renderLayers(r,extra,dim,dim);const unsigned base=selected?0x332550:0x1d1e2a;
+    for(auto&p:pixels)p=blend(p,base);
+    BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=dim;bi.bmiHeader.biHeight=-dim;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
+    const int square=std::max(1,std::min(static_cast<int>(rc.right-rc.left-8),static_cast<int>(rc.bottom-rc.top-px(29))));
+    int x=(rc.left+rc.right-square)/2,y=rc.top+4;
+    if(!pixels.empty())StretchDIBits(d.hDC,x,y,square,square,0,0,dim,dim,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);
+    RECT t=rc;t.top=t.bottom-px(27);t.left+=4;t.right-=4;SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,Ink);
+    DrawTextW(d.hDC,name.c_str(),-1,&t,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+}
+constexpr std::array<int,4> Featured{0,1,3,6};
 LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     const int id=static_cast<int>(d.CtlID);RECT r=d.rcItem;
     if(id>=IdPresetBase&&id<IdPresetBase+12){
-        const auto p=gallery()[id-IdPresetBase];
-        sampleReticle(d.hDC,r,p.style,(d.itemState&ODS_SELECTED)!=0);
-        RECT t=r;t.top=t.bottom-px(24);SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,Ink);
-        DrawTextW(d.hDC,p.name,-1,&t,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+        int i=app.browseMap[id-IdPresetBase];if(i>=0&&i<12){auto p=gallery()[i];drawDesignCard(d,p.name,p.style,{},(d.itemState&ODS_SELECTED)!=0);}
+    }else if(id>=IdSavedCardBase&&id<IdSavedCardBase+12){
+        int i=app.savedMap[id-IdSavedCardBase];if(i>=0&&i<static_cast<int>(app.saved.size())){const auto&p=app.saved[i];drawDesignCard(d,p.name,p.style,p.extra,app.savedSelected==i);}
+    }else if(id>=IdFeaturedBase&&id<IdFeaturedBase+4){
+        auto p=gallery()[Featured[id-IdFeaturedBase]];drawDesignCard(d,p.name,p.style,{},(d.itemState&ODS_SELECTED)!=0);
     }else{
-        bool active=(id>=IdTabDesign&&id<=IdTabKeys&&id-IdTabDesign==app.page)||(id>=IdSlotBase&&id<IdSlotBase+WeaponCount&&id-IdSlotBase==app.selectedWeapon);
-        bool primary=id==IdSave||id==IdAdd;
+        const int page=navPage(id);bool active=(page>=0&&page==app.page)||(id>=IdSlotBase&&id<IdSlotBase+WeaponCount&&id-IdSlotBase==app.selectedWeapon);
+        bool primary=id==IdSave||id==IdAdd||id==IdSaveDesign||id==IdDiscoverBrowse;
         bool disabled=(d.itemState&ODS_DISABLED)!=0;
-        HBRUSH fill=CreateSolidBrush(disabled?RGB(33,33,43):active||primary?RGB(75,46,144):RGB(36,37,52));
-        HBRUSH edge=CreateSolidBrush(active||primary?Accent:RGB(65,66,89));
-        FillRect(d.hDC,&r,fill);FrameRect(d.hDC,&r,edge);DeleteObject(fill);DeleteObject(edge);
+        COLORREF fillColor=disabled?RGB(31,32,43):active||primary?RGB(68,43,132):(d.itemState&ODS_SELECTED)?RGB(52,45,78):RGB(33,34,47);
+        HBRUSH fill=CreateSolidBrush(fillColor);HPEN pen=CreatePen(PS_SOLID,1,active||primary?Accent:RGB(60,61,84));
+        auto ob=SelectObject(d.hDC,fill),op=SelectObject(d.hDC,pen);RoundRect(d.hDC,r.left,r.top,r.right,r.bottom,px(9),px(9));SelectObject(d.hDC,ob);SelectObject(d.hDC,op);DeleteObject(fill);DeleteObject(pen);
         SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,disabled?Muted:Ink);
-        auto title=textOf(d.hwndItem,100);r.left+=5;r.right-=5;
+        auto title=textOf(d.hwndItem,100);r.left+=8;r.right-=8;
+        if(page>=0){RECT icon{r.left+2,r.top+px(12),r.left+px(16),r.bottom-px(12)};if(icon.bottom>icon.top){HBRUSH dot=CreateSolidBrush(active?Accent:Muted);FrameRect(d.hDC,&icon,dot);DeleteObject(dot);}r.left+=px(24);}
         if(id==IdColorChoose||id==IdOutlineChoose){auto color=id==IdColorChoose?editing().color:editing().outlineColor;HBRUSH swatch=CreateSolidBrush(RGB((color>>16)&255,(color>>8)&255,color&255));RECT chip{r.left+2,r.top+7,r.left+px(18),r.bottom-7};FillRect(d.hDC,&chip,swatch);DeleteObject(swatch);r.left+=px(18);}
-        DrawTextW(d.hDC,title.c_str(),-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+        DrawTextW(d.hDC,title.c_str(),-1,&r,(page>=0?DT_LEFT:DT_CENTER)|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
     }
     if(d.itemState&ODS_FOCUS){RECT f=d.rcItem;InflateRect(&f,-3,-3);DrawFocusRect(d.hDC,&f);}
     return TRUE;
@@ -685,12 +818,12 @@ LRESULT CALLBACK previewProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);RECT rc{};GetClientRect(h,&rc);
         int W=rc.right,H=rc.bottom;
         if(W>0&&H>0&&W<=2048&&H<=2048){
-            Reticle r=editing();auto src=render(r,Canvas,Canvas);std::vector<std::uint32_t> out(static_cast<std::size_t>(W)*H);
+            const int renderSize=extraEditing()?768:Canvas;auto src=renderLayers(baseEditing(),extraEditing(),renderSize,renderSize);std::vector<std::uint32_t> out(static_cast<std::size_t>(W)*H);
             int z=std::max(1,app.zoom);
             for(int y=0;y<H;++y)for(int x=0;x<W;++x){
                 std::uint32_t bg=app.background==1?0xd9dce5:app.background==2?0x70737f:((x%24==0||y%24==0)?0x292438:0x191623);
-                int sx=(x-W/2)/z+Canvas/2-r.offsetX,sy=(y-H/2)/z+Canvas/2-r.offsetY;
-                std::uint32_t p=(sx>=0&&sy>=0&&sx<Canvas&&sy<Canvas)?src[static_cast<std::size_t>(sy)*Canvas+sx]:0;
+                int sx=(x-W/2)/z+renderSize/2,sy=(y-H/2)/z+renderSize/2;
+                std::uint32_t p=(sx>=0&&sy>=0&&sx<renderSize&&sy<renderSize)?src[static_cast<std::size_t>(sy)*renderSize+sx]:0;
                 out[static_cast<std::size_t>(y)*W+x]=blend(p,bg);
             }
             BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=W;bi.bmiHeader.biHeight=-H;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
@@ -715,9 +848,9 @@ LRESULT CALLBACK quickProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(id==QFull){closeQuick();showEditor();return 0;}
         // Recheck the permitted target before any live edit.
         refreshOverlay();if(!app.quick||app.activeGame<1)return 0;
-        app.selectedGame=app.activeGame;app.selectedWeapon=app.games[app.activeGame].active;
+        app.selectedGame=app.activeGame;app.selectedWeapon=app.games[app.activeGame].active;app.selectedLayer=0;
         if(id>=QSlot&&id<QSlot+WeaponCount){app.selectedWeapon=id-QSlot;app.games[app.selectedGame].active=app.selectedWeapon;}
-        else if(id==QPrev||id==QNext){app.quickPreset=(app.quickPreset+(id==QNext?1:11))%12;editing()=gallery()[app.quickPreset].style;}
+        else if(id==QPrev||id==QNext){app.quickPreset=(app.quickPreset+(id==QNext?1:11))%12;useDesign(gallery()[app.quickPreset].style);}
         else if(id==QMinus)editing().length--;
         else if(id==QPlus)editing().length++;
         else if(id==QOpacityDown)editing().opacity-=10;
@@ -743,7 +876,7 @@ void toggleQuick(){
     MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(MonitorFromWindow(target,MONITOR_DEFAULTTONEAREST),&mi);
     int x=std::clamp(static_cast<int>(r.right-W-n(18)),static_cast<int>(mi.rcWork.left),static_cast<int>(std::max(mi.rcWork.left,mi.rcWork.right-W)));
     int y=std::clamp(static_cast<int>(r.top+n(50)),static_cast<int>(mi.rcWork.top),static_cast<int>(std::max(mi.rcWork.top,mi.rcWork.bottom-H)));
-    app.quickTarget=target;app.selectedGame=index;app.selectedWeapon=app.games[index].active;
+    app.quickTarget=target;app.selectedGame=index;app.selectedWeapon=app.games[index].active;app.selectedLayer=0;
     app.quick=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"BoerQuick",L"BOER  |  Quick editor",WS_POPUP|WS_CAPTION|WS_SYSMENU,x,y,W,H,nullptr,nullptr,app.instance,nullptr);
     if(!app.quick){app.quickTarget=nullptr;return;}
     auto c=[&](const wchar_t*cls,const wchar_t*t,DWORD flags,int id,int x,int y,int w,int h){HWND hWnd=CreateWindowExW(0,cls,t,WS_CHILD|WS_VISIBLE|flags,n(x),n(y),n(w),n(h),app.quick,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),app.instance,nullptr);SendMessageW(hWnd,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);return hWnd;};
@@ -770,7 +903,7 @@ void destroyApp(){
 LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(app.taskbarCreated&&msg==app.taskbarCreated){app.tray=Shell_NotifyIconW(NIM_ADD,&app.notify)!=FALSE;return 0;}
     switch(msg){
-    case WM_PAINT:{PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);HBRUSH edge=CreateSolidBrush(RGB(49,50,72));RECT left{px(17),px(98),px(391),px(638)},right{px(401),px(155),px(1023),px(638)},bar{px(17),px(641),px(1023),px(643)};FrameRect(dc,&left,edge);FrameRect(dc,&right,edge);FillRect(dc,&bar,edge);DeleteObject(edge);EndPaint(h,&ps);return 0;}
+    case WM_PAINT:{PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);HBRUSH edge=CreateSolidBrush(RGB(51,52,73));RECT rail{px(183),0,px(185),px(BaseHeight)},top{px(185),px(98),px(BaseWidth),px(100)},bar{px(185),px(731),px(BaseWidth),px(733)};FillRect(dc,&rail,edge);FillRect(dc,&top,edge);FillRect(dc,&bar,edge);if(app.page==0){RECT props{px(744),px(114),px(1260),px(703)};FrameRect(dc,&props,edge);}DeleteObject(edge);EndPaint(h,&ps);return 0;}
     case WM_DRAWITEM: return drawEditorButton(*reinterpret_cast<DRAWITEMSTRUCT*>(l));
     case WM_HSCROLL:{HWND slider=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(slider);if(!app.loading&&id>=SliderBase&&id<SliderBase+10){int value=static_cast<int>(SendMessageW(slider,TBM_GETPOS,0,0));SetDlgItemInt(app.editor,NumericBase+id-SliderBase,static_cast<UINT>(value),TRUE);readEditor();return 0;}break;}
     case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:
@@ -780,16 +913,23 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_COMMAND:{
         int id=LOWORD(w),code=HIWORD(w);
         if(app.loading)break;
-        if(id>=IdTabDesign&&id<=IdTabKeys){showPage(id-IdTabDesign);return 0;}
-        if(id>=IdSlotBase&&id<IdSlotBase+WeaponCount){app.selectedWeapon=id-IdSlotBase;app.games[app.selectedGame].active=app.selectedWeapon;app.dirty=true;syncEditor();refreshOverlay();return 0;}
-        if(id>=IdPresetBase&&id<IdPresetBase+12){editing()=gallery()[id-IdPresetBase].style;app.dirty=true;syncEditor();refreshOverlay();setStatus(L"Preset applied to selected slot. Fine-tune in Design.");return 0;}
+        if(navPage(id)>=0){showPage(navPage(id));return 0;}
+        if(id>=IdSlotBase&&id<IdSlotBase+WeaponCount){app.selectedWeapon=id-IdSlotBase;app.games[app.selectedGame].active=app.selectedWeapon;app.selectedLayer=0;app.dirty=true;syncEditor();refreshOverlay();return 0;}
+        if(id>=IdPresetBase&&id<IdPresetBase+12){int i=app.browseMap[id-IdPresetBase];if(i>=0){useDesign(gallery()[i].style);syncEditor();refreshOverlay();setStatus(L"Preset applied. Fine-tune in Designer.");}return 0;}
+        if(id>=IdFeaturedBase&&id<IdFeaturedBase+4){useDesign(gallery()[Featured[id-IdFeaturedBase]].style);syncEditor();refreshOverlay();showPage(0);setStatus(L"Featured preset applied. Make it yours.");return 0;}
+        if(id>=IdBrowseSaveBase&&id<IdBrowseSaveBase+12){int i=app.browseMap[id-IdBrowseSaveBase];if(i>=0){auto p=gallery()[i];storeDesign(p.name,p.style,{},true,false);}return 0;}
+        if(id>=IdSavedCardBase&&id<IdSavedCardBase+12){int i=app.savedMap[id-IdSavedCardBase];if(i>=0&&i<static_cast<int>(app.saved.size())){app.savedSelected=i;const auto&d=app.saved[i];useDesign(d.style,d.extra);syncEditor();refreshOverlay();refreshGallery();setStatus(L"Saved design applied. Open Designer to refine.");}return 0;}
+        if(id>=IdSavedStarBase&&id<IdSavedStarBase+12){int i=app.savedMap[id-IdSavedStarBase];if(i>=0&&i<static_cast<int>(app.saved.size())){app.saved[i].favorite=!app.saved[i].favorite;app.dirty=true;setStatus(saveConfig()?L"Favorite updated.":L"Could not save favorite.");refreshGallery();}return 0;}
+        if((id==IdSearch||id==IdSavedSearch)&&code==EN_CHANGE){app.savedPage=0;refreshGallery();return 0;}
+        if((id==IdCategory||id==IdSavedCategory)&&code==CBN_SELCHANGE){app.savedPage=0;refreshGallery();return 0;}
+        if(id==IdLayer&&code==CBN_SELCHANGE){app.selectedLayer=std::max(0,static_cast<int>(SendMessageW(control(IdLayer),CB_GETCURSEL,0,0)));syncEditor();return 0;}
         if(id==IdGame&&code==CBN_SELCHANGE){
             app.selectedGame=static_cast<int>(SendMessageW(control(IdGame),CB_GETCURSEL,0,0));if(app.selectedGame<0)app.selectedGame=0;
-            app.selectedWeapon=app.games[app.selectedGame].active;syncEditor();return 0;
+            app.selectedWeapon=app.games[app.selectedGame].active;app.selectedLayer=0;syncEditor();return 0;
         }
         if(id==IdWeapon&&code==CBN_SELCHANGE){
             app.selectedWeapon=std::max(0,static_cast<int>(SendMessageW(control(IdWeapon),CB_GETCURSEL,0,0)));
-            app.games[app.selectedGame].active=app.selectedWeapon;app.dirty=true;syncEditor();refreshOverlay();return 0;
+            app.games[app.selectedGame].active=app.selectedWeapon;app.selectedLayer=0;app.dirty=true;syncEditor();refreshOverlay();return 0;
         }
         if(id==IdBg&&code==CBN_SELCHANGE){app.background=std::clamp(static_cast<int>(SendMessageW(control(IdBg),CB_GETCURSEL,0,0)),0,2);app.dirty=true;InvalidateRect(app.preview,nullptr,FALSE);return 0;}
         if(id==IdZoom&&code==CBN_SELCHANGE){app.zoom=std::clamp(1+static_cast<int>(SendMessageW(control(IdZoom),CB_GETCURSEL,0,0)),1,3);app.dirty=true;InvalidateRect(app.preview,nullptr,FALSE);return 0;}
@@ -798,6 +938,20 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         }
         if(id>=FlagBase&&id<FlagBase+6&&code==BN_CLICKED){readEditor();return 0;}
         switch(id){
+            case IdDiscoverBrowse:showPage(1);return 0;
+            case IdDiscoverDesign:showPage(0);return 0;
+            case IdDiscoverSaved:showPage(5);return 0;
+            case IdDiscoverRandom:useDesign(gallery()[static_cast<std::size_t>(GetTickCount64()%12)].style);syncEditor();refreshOverlay();showPage(0);return 0;
+            case IdSaveDesign:storeDesign(L"My design",baseEditing(),extraEditing(),false,true);return 0;
+            case IdSavedPrev:--app.savedPage;refreshGallery();return 0;
+            case IdSavedNext:++app.savedPage;refreshGallery();return 0;
+            case IdSavedRename:renameSaved();return 0;
+            case IdSavedDelete:deleteSaved();return 0;
+            case IdLayerAdd:if(!extraEditing()){Reticle layer{};layer.top=layer.bottom=layer.left=layer.right=false;layer.dot=true;layer.color=0xbb8cff;extraEditing()=layer;app.selectedLayer=1;app.dirty=true;syncEditor();refreshOverlay();}return 0;
+            case IdLayerCopy:if(!extraEditing()){extraEditing()=baseEditing();extraEditing()->color=0xbb8cff;app.selectedLayer=1;app.dirty=true;syncEditor();refreshOverlay();}return 0;
+            case IdLayerRemove:if(extraEditing()){extraEditing().reset();app.selectedLayer=0;app.dirty=true;syncEditor();refreshOverlay();}return 0;
+            case IdSizeDown:case IdSizeUp:scaleSelected(id==IdSizeUp?1.15:0.87);return 0;
+            case IdCenter:case IdPosLeft:case IdPosRight:case IdPosUp:case IdPosDown:moveSelected(id);return 0;
             case IdAdd:chooseGame(false);return 0;
             case IdDuplicate:chooseGame(true);return 0;
             case IdRename:renameGame();return 0;
@@ -892,6 +1046,18 @@ int selfTest(){
     ShowWindow(app.editor,SW_SHOW);UpdateWindow(app.editor);
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdTabGallery,BN_CLICKED),0);if(app.page!=1||!IsWindowVisible(control(IdPresetBase))||IsWindowVisible(control(NumericBase)))return 36;
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdPresetBase+3,BN_CLICKED),0);if(!sameStyle(editing(),gallery()[3].style))return 37;
+    SetWindowTextW(control(IdSearch),L"Ice T");refreshGallery();if(app.browseMap[0]!=3||app.browseMap[1]!=-1)return 57;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdBrowseSaveBase,BN_CLICKED),0);if(app.saved.size()!=1||app.saved[0].name!=L"Ice T"||!app.saved[0].favorite)return 58;
+    SetWindowTextW(control(IdSearch),L"");refreshGallery();
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSaved,BN_CLICKED),0);if(app.page!=5||app.savedMap[0]!=0)return 59;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSavedCardBase,BN_CLICKED),0);if(!sameStyle(baseEditing(),app.saved[0].style))return 60;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSavedStarBase,BN_CLICKED),0);if(app.saved[0].favorite)return 61;
+    SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdTabDesign,BN_CLICKED),0);SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdLayerAdd,BN_CLICKED),0);if(!extraEditing()||app.selectedLayer!=1)return 62;
+    SetDlgItemInt(app.editor,NumericBase,34,TRUE);readEditor();if(extraEditing()->length!=34||baseEditing().length==34)return 63;
+    app.saved.push_back({L"Layer test",baseEditing(),extraEditing(),true});if(!saveConfig())return 64;
+    loadConfig();if(app.saved.size()!=2||!app.saved[1].extra||app.saved[1].extra->length!=34||!extraEditing()||extraEditing()->length!=34)return 65;
+    syncEditor();SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdLayerRemove,BN_CLICKED),0);if(extraEditing())return 66;
+    
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSlotBase+2,BN_CLICKED),0);if(app.selectedWeapon!=2)return 38;
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdSlotBase,BN_CLICKED),0);
     SendMessageW(app.editor,WM_COMMAND,MAKEWPARAM(IdTabDesign,BN_CLICKED),0);
@@ -902,8 +1068,8 @@ int selfTest(){
     Reticle roundtrip=readStyle(app.config,weaponSection(0,0),Reticle{});
     if(roundtrip.length!=37||roundtrip.color!=0x12abef)return 18;
     const auto validFile=app.config.wstring()+L".export.ini";const auto badFile=app.config.wstring()+L".bad.ini";
-    if(!exportStyles(validFile,true))return 27;
-    auto imported=loadStyles(validFile,true);if(!imported||(*imported)[0].length!=37)return 28;
+    extraEditing()=Reticle{};extraEditing()->offsetX=19; if(!exportStyles(validFile,true))return 27;
+    auto imported=loadStyles(validFile,true);if(!imported||(*imported)[0].length!=37||!imported->extras[0]||imported->extras[0]->offsetX!=19)return 28;extraEditing().reset();
     ensureUnicodeIni(badFile);iniWrite(badFile,L"BOER",L"Version",1);iniWrite(badFile,L"BOER",L"Kind",L"Profile");
     if(loadStyles(badFile,true))return 29;
     if(!exportStyles(badFile,false))return 30;
@@ -961,7 +1127,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
     }
     HANDLE singleton=CreateMutexW(nullptr,TRUE,L"Local\\BOERStudio.Crosshair");
     if(!singleton)return 1;
-    if(GetLastError()==ERROR_ALREADY_EXISTS){HWND old=FindWindowW(L"BoerCrosshairEditor",nullptr);if(old&&textOf(old)==EditorTitle){ShowWindow(old,SW_RESTORE);SetForegroundWindow(old);}else{MessageBoxW(nullptr,L"Another version of BOER Crosshair is still running.\n\nOpen its tray icon and choose Exit BOER Crosshair (or use Exit inside the editor). The regular window X only hides it. Then launch this new executable again. Your saved settings will be kept.\n\nThe currently running application has not been closed or modified.",L"BOER Crosshair 0.3.1 — close previous version",MB_OK|MB_ICONINFORMATION);}CloseHandle(singleton);return 0;}
+    if(GetLastError()==ERROR_ALREADY_EXISTS){HWND old=FindWindowW(L"BoerCrosshairEditor",nullptr);if(old&&textOf(old)==EditorTitle){ShowWindow(old,SW_RESTORE);SetForegroundWindow(old);}else{MessageBoxW(nullptr,L"Another version of BOER Crosshair is still running.\n\nOpen its tray icon and choose Exit BOER Crosshair (or use Exit inside the editor). The regular window X only hides it. Then launch this new executable again. Your saved settings will be kept.\n\nThe currently running application has not been closed or modified.",L"BOER Crosshair 0.4.0 — close previous version",MB_OK|MB_ICONINFORMATION);}CloseHandle(singleton);return 0;}
     PWSTR local=nullptr;
     if(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&local)!=S_OK){CloseHandle(singleton);return 2;}
     app.config=std::filesystem::path(local)/L"BOER Crosshair"/L"profiles.ini";CoTaskMemFree(local);
