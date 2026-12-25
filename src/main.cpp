@@ -43,7 +43,7 @@ constexpr std::array<WORD,KeyCount> DefaultKeys{
     MAKEWORD(VK_F3,HOTKEYF_CONTROL|HOTKEYF_SHIFT),
     MAKEWORD(VK_F4,HOTKEYF_CONTROL|HOTKEYF_SHIFT),
     MAKEWORD(VK_F5,HOTKEYF_CONTROL|HOTKEYF_SHIFT),
-    MAKEWORD('E',HOTKEYF_CONTROL|HOTKEYF_SHIFT)
+    MAKEWORD('E',HOTKEYF_CONTROL)
 };
 struct Game {
     std::wstring path,name;
@@ -469,7 +469,7 @@ bool registerKeys(const std::array<WORD,KeyCount>& keys){
     app.quickRegistered=false;bool ok=true;
     for(int i=0;i<KeyCount;++i){
         auto k=keys[i];const BYTE mods=HIBYTE(k);int n=((mods&HOTKEYF_CONTROL)?1:0)+((mods&HOTKEYF_SHIFT)?1:0)+((mods&HOTKEYF_ALT)?1:0);
-        if(!LOBYTE(k)||n<2||!RegisterHotKey(app.editor,HotkeyBase+i,modifiers(k),LOBYTE(k)))ok=false;
+        if(!LOBYTE(k)||n<(i==8?1:2)||!RegisterHotKey(app.editor,HotkeyBase+i,modifiers(k),LOBYTE(k)))ok=false;
     }
     UnregisterHotKey(app.editor,HotkeyBase+8); // validate the binding, but hold it only for a permitted foreground app.
     if(!ok)for(int i=0;i<KeyCount;++i)UnregisterHotKey(app.editor,HotkeyBase+i);
@@ -478,7 +478,7 @@ bool registerKeys(const std::array<WORD,KeyCount>& keys){
 void applyKeys(){
     std::array<WORD,KeyCount> candidate{};
     for(int i=0;i<KeyCount;++i)candidate[i]=static_cast<WORD>(SendMessageW(control(HotkeyBase+i),HKM_GETHOTKEY,0,0));
-    for(int i=0;i<KeyCount;++i){const BYTE mods=HIBYTE(candidate[i]);int n=((mods&HOTKEYF_CONTROL)?1:0)+((mods&HOTKEYF_SHIFT)?1:0)+((mods&HOTKEYF_ALT)?1:0);if(!LOBYTE(candidate[i])||n<2){setStatus(L"Use at least two modifier keys for every shortcut.");return;}for(int j=0;j<i;++j)if(candidate[i]==candidate[j]){setStatus(L"Two shortcuts use the same key combination.");return;}}
+    for(int i=0;i<KeyCount;++i){const BYTE mods=HIBYTE(candidate[i]);int n=((mods&HOTKEYF_CONTROL)?1:0)+((mods&HOTKEYF_SHIFT)?1:0)+((mods&HOTKEYF_ALT)?1:0);if(!LOBYTE(candidate[i])||n<(i==8?1:2)){setStatus(L"Use two modifiers for global shortcuts and at least one for the quick editor.");return;}for(int j=0;j<i;++j)if(candidate[i]==candidate[j]){setStatus(L"Two shortcuts use the same key combination.");return;}}
     const auto previous=app.keys;
     if(registerKeys(candidate)){
         app.keys=candidate;refreshOverlay();app.dirty=true;setStatus(saveConfig()?L"Hotkeys registered and saved.":L"Hotkeys registered; save failed.");return;
@@ -876,6 +876,7 @@ int selfTest(){
     app.config=std::filesystem::path(temp)/(L"boer-crosshair-test-"+std::to_wstring(GetCurrentProcessId())+L".ini");
     std::error_code ec;std::filesystem::remove(app.config,ec);
     if(!init(GetModuleHandleW(nullptr),true))return 11;
+    if(app.keys[8]!=MAKEWORD('E',HOTKEYF_CONTROL))return 55;
     const LONG_PTR ex=GetWindowLongPtrW(app.overlay,GWL_EXSTYLE);
     if((ex&(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE))!=(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE))return 12;
     if(SendMessageW(app.overlay,WM_NCHITTEST,0,0)!=HTTRANSPARENT||SendMessageW(app.overlay,WM_MOUSEACTIVATE,0,0)!=MA_NOACTIVATE)return 13;
