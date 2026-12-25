@@ -72,3 +72,8 @@ Windows CI compiles the native executable, runs automated geometry, restrictions
 ## License, privacy and signing
 
 The original project source and assets are available under the [MIT License](LICENSE). The [privacy policy](PRIVACY.md) describes local-only settings and uninstall instructions. See the [code signing status](docs/code-signing.md) for the current unsigned release and proposed signing process. Third-party Windows system/compiler components retain their own terms; the MIT license does not relicense them.
+
+
+### Interface icons
+
+The native interface uses original Lucide v0.468.0 outline icon geometry, flattened into compiled vector strokes without a web engine or SVG runtime. Lucide ISC and Feather MIT license notices are included in [src/lucide-license.txt](src/lucide-license.txt) and embedded in each EXE as resource 103. [Lucide source](https://github.com/lucide-icons/lucide/tree/0.468.0/icons).

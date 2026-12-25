@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <optional>
 #include "reticle.hpp"
+#include "icons.hpp"
 
 using namespace boer;
 namespace {
@@ -938,17 +939,10 @@ void drawDesignCard(const DRAWITEMSTRUCT&d,const std::wstring&name,const Reticle
     DrawTextW(d.hDC,extra?L"2 LAYERS":r.ring?L"RING":(r.top||r.bottom||r.left||r.right)?L"LINE":L"DOT",-1,&tag,DT_RIGHT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(d.hDC,old);
 }
 constexpr std::array<int,4> Featured{0,1,3,6};
+using boer_icons::Icon;
 void drawNavIcon(HDC dc,int page,RECT r,bool active){
-    int x=r.left+px(11),y=(r.top+r.bottom)/2,k=std::max(5,px(8));auto line=[&](int a,int b,int c,int d){MoveToEx(dc,x+a,y+b,nullptr);LineTo(dc,x+c,y+d);};
-    auto pen=CreatePen(PS_SOLID,std::max(1,px(2)),active?Accent:Muted);auto op=SelectObject(dc,pen),ob=SelectObject(dc,GetStockObject(HOLLOW_BRUSH));
-    if(page==4){Ellipse(dc,x-k,y-k,x+k+1,y+k+1);line(-k/2,k/2,k/2,-k/2);line(k/2,-k/2,0,k/2);}
-    else if(page==1){Ellipse(dc,x-k,y-k,x+k/2,y+k/2);line(k/3,k/3,k,k);}
-    else if(page==5){line(-k/2,-k,-k/2,k);line(-k/2,k,0,k/2);line(0,k/2,k/2,k);line(k/2,k,k/2,-k);line(k/2,-k,-k/2,-k);}
-    else if(page==0){line(-k,k,k/2,-k/2);line(k/2,-k/2,k,-k);line(k,-k,k,k/2);line(k,k/2,-k,k);}
-    else if(page==2){Rectangle(dc,x-k,y-k/2,x+k/2,y+k);Rectangle(dc,x-k/2,y-k,x+k,y+k/2);}
-    else if(page==3){Rectangle(dc,x-k,y-k/2,x+k+1,y+k/2+1);for(int i=-1;i<=1;++i)line(i*k/3,-1,i*k/3,1);line(-k/2,k/3,k/2,k/3);}
-    else if(page==6){Ellipse(dc,x-k/2,y-k/2,x+k/2+1,y+k/2+1);line(-k,0,-k/2,0);line(k/2,0,k,0);line(0,-k,0,-k/2);line(0,k/2,0,k);line(-k,-k,-k/2,-k/2);line(k/2,k/2,k,k);}
-    SelectObject(dc,op);SelectObject(dc,ob);DeleteObject(pen);
+    Icon icon=Icon::None;switch(page){case 4:icon=Icon::Compass;break;case 1:icon=Icon::Search;break;case 5:icon=Icon::Bookmark;break;case 0:icon=Icon::PenTool;break;case 2:icon=Icon::Layers;break;case 3:icon=Icon::Keyboard;break;case 6:icon=Icon::Settings;break;}
+    const int size=std::max(16,px(20));boer_icons::draw(dc,icon,r.left,static_cast<int>((r.top+r.bottom-size)/2),size,active?Accent:Muted);
 }
 LRESULT drawCombo(const DRAWITEMSTRUCT&d){
     RECT r=d.rcItem;auto b=CreateSolidBrush((d.itemState&ODS_SELECTED)?RGB(66,43,123):Field);FillRect(d.hDC,&r,b);DeleteObject(b);
@@ -1279,6 +1273,8 @@ int selfTest(bool showQuick=false){
     app.config=std::filesystem::path(temp)/(L"boer-crosshair-test-"+std::to_wstring(GetCurrentProcessId())+L".ini");
     std::error_code ec;std::filesystem::remove(app.config,ec);
     if(!init(GetModuleHandleW(nullptr),true))return 11;
+    if(!boer_icons::verify())return 113;
+    if(!FindResourceW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(103),RT_RCDATA))return 114;
     if(app.keys[8]!=MAKEWORD('E',HOTKEYF_CONTROL))return 55;
     if(textOf(app.editor)!=EditorTitle)return 56;
     const LONG_PTR ex=GetWindowLongPtrW(app.overlay,GWL_EXSTYLE);
