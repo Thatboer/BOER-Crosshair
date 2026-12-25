@@ -23,12 +23,17 @@ An original BOER Studio project by Jesse Bohmer. This is a newly released projec
 | Ctrl + Shift + F7 | Previous weapon profile |
 | Ctrl + Shift + F8 | Pause / enable |
 | Ctrl + Shift + F9 | Open editor |
+| Ctrl + Shift + E | Compact quick editor (approved foreground only) |
  
-All eight are rebindable. If Windows rejects a conflicting combination, the editor restores the previous set. These shortcuts control BOER Crosshair only; they never send game inputs.
+All nine are rebindable. Ctrl+Shift+E is registered only while an explicitly approved foreground app is active (and while its quick editor is in use), to avoid capturing ordinary Ctrl+E everywhere. If Windows rejects a conflicting combination, the editor restores the previous set. These shortcuts control BOER Crosshair only; they never send game inputs.
 
 ## v0.3 development preview
 
 The preview introduces an original BOER studio layout inspired by the general live-editor, gallery, and keybinding workflow described on Crosshair X’s official product site. It provides a larger preview, clickable weapon slots, separate Design / Presets / Profiles / Shortcuts pages, live sliders with exact numeric controls, inline visual presets, and a persistent overlay status. It is not a clone; no proprietary assets or code are used. The existing v0.2 release remains the stable download and the exact build currently under review. The preview is unsigned and is not part of that review.
+
+## Quick editor
+
+With the overlay enabled in a permitted foreground application, press Ctrl+Shift+E for a compact, draggable native panel. Select a weapon slot, cycle presets, adjust size and opacity, cycle color, or open the full editor. Press Escape or Close to return to the approved application. Switching to an unrelated window automatically closes the panel and hides the overlay. The panel is not injected into another application and is not available for excluded games.
 
 ## Customization
 Four weapon slots per approved application, copied from your default designer when added. Individual top/bottom/left/right arms, center dot, and ring; precision steppers for arm length, central gap, thickness, dot diameter, ring radius, outline size/color, fill color, opacity, rotation, and pixel offsets. See the actual shape update on three preview backgrounds, independent of gameplay. Browse 12 original presets in a visual gallery. Rename authorized app profiles, duplicate their four reticles only to a separately approved executable, and remove profiles. Import/export one reticle or all four slots as a small validated INI (no executable path or app permission). Invalid/missing/out-of-range fields reject the entire import; saving and exports replace files atomically. The editor scales to fit the monitor and preview magnification stays independent of overlay size. All profile settings are stored locally in `%LOCALAPPDATA%\BOER Crosshair\profiles.ini`. Neither game content nor input is captured or transmitted.

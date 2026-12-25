@@ -143,7 +143,7 @@ jobs:
             "Source commit: $env:GITHUB_SHA",
             "CI evidence: https://github.com/$repo/actions/runs/$env:GITHUB_RUN_ID",
             '',
-            'Automated Windows tests passed (renderer, profile validation, native controls, design slider, tabs, inline preset gallery, slot selection, synthetic layered-window placement and clipping).',
+            'Automated Windows tests passed (renderer, profile validation, native controls, design slider, tabs, inline preset gallery, slot selection, permitted-window quick editor, synthetic layered-window placement and clipping).',
             '',
             'Idle measurement:'
           ) + (Get-Content verified/MEASUREMENTS.txt)

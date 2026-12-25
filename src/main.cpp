@@ -32,8 +32,8 @@ constexpr std::array<const wchar_t*,10> Fields{L"Arm length",L"Center gap",L"Thi
 constexpr std::array<int Reticle::*,10> Members{&Reticle::length,&Reticle::gap,&Reticle::thickness,&Reticle::dotSize,&Reticle::ringRadius,&Reticle::outline,&Reticle::opacity,&Reticle::angle,&Reticle::offsetX,&Reticle::offsetY};
 constexpr std::array<const wchar_t*,6> Flags{L"Top arm",L"Bottom arm",L"Left arm",L"Right arm",L"Center dot",L"Ring"};
 constexpr std::array<bool Reticle::*,6> FlagMembers{&Reticle::top,&Reticle::bottom,&Reticle::left,&Reticle::right,&Reticle::dot,&Reticle::ring};
-constexpr int KeyCount=8;
-constexpr std::array<const wchar_t*,KeyCount> HotkeyLabels{L"Next weapon",L"Previous weapon",L"Toggle overlay",L"Open editor",L"General",L"AR / rifle",L"Shotgun",L"Sniper"};
+constexpr int KeyCount=9;
+constexpr std::array<const wchar_t*,KeyCount> HotkeyLabels{L"Next weapon",L"Previous weapon",L"Toggle overlay",L"Open editor",L"General",L"AR / rifle",L"Shotgun",L"Sniper",L"Quick editor"};
 constexpr std::array<WORD,KeyCount> DefaultKeys{
     MAKEWORD(VK_F6,HOTKEYF_CONTROL|HOTKEYF_SHIFT),
     MAKEWORD(VK_F7,HOTKEYF_CONTROL|HOTKEYF_SHIFT),
@@ -42,7 +42,8 @@ constexpr std::array<WORD,KeyCount> DefaultKeys{
     MAKEWORD(VK_F2,HOTKEYF_CONTROL|HOTKEYF_SHIFT),
     MAKEWORD(VK_F3,HOTKEYF_CONTROL|HOTKEYF_SHIFT),
     MAKEWORD(VK_F4,HOTKEYF_CONTROL|HOTKEYF_SHIFT),
-    MAKEWORD(VK_F5,HOTKEYF_CONTROL|HOTKEYF_SHIFT)
+    MAKEWORD(VK_F5,HOTKEYF_CONTROL|HOTKEYF_SHIFT),
+    MAKEWORD('E',HOTKEYF_CONTROL|HOTKEYF_SHIFT)
 };
 struct Game {
     std::wstring path,name;
@@ -51,7 +52,9 @@ struct Game {
 };
 struct App {
     HINSTANCE instance=nullptr;
-    HWND editor=nullptr,preview=nullptr,overlay=nullptr,activeWindow=nullptr;
+    HWND editor=nullptr,preview=nullptr,overlay=nullptr,activeWindow=nullptr,quick=nullptr,quickPreview=nullptr,quickTarget=nullptr;
+    bool quickRegistered=false;
+    int quickPreset=0;
     UINT taskbarCreated=0,dpi=96,layoutDpi=96;
     HFONT font=nullptr,heading=nullptr,smallFont=nullptr;
     HBRUSH dark=nullptr;
@@ -213,7 +216,10 @@ std::wstring foregroundPath(HWND h){
     if(!ok)return L"";
     path.resize(n);return path;
 }
-void hideOverlay(){if(app.overlay)ShowWindow(app.overlay,SW_HIDE);app.activeWindow=nullptr;app.activeGame=-1;}
+UINT modifiers(WORD key);
+void closeQuick(bool restore=false){HWND target=app.quickTarget;app.quickTarget=nullptr;if(app.quick){DestroyWindow(app.quick);app.quick=nullptr;app.quickPreview=nullptr;}if(restore&&target&&IsWindow(target)&&!IsIconic(target))SetForegroundWindow(target);}
+void quickRegistration(bool active){if(!active&&app.quickRegistered){UnregisterHotKey(app.editor,HotkeyBase+8);app.quickRegistered=false;}else if(active&&!app.quickRegistered){WORD k=app.keys[8];app.quickRegistered=RegisterHotKey(app.editor,HotkeyBase+8,modifiers(k),LOBYTE(k))!=FALSE;}}
+void hideOverlay(){closeQuick();quickRegistration(false);if(app.overlay)ShowWindow(app.overlay,SW_HIDE);app.activeWindow=nullptr;app.activeGame=-1;}
 bool displayOverlay(const Reticle& r,const RECT&bounds){
     if(!app.overlay)return false;
     const int cx=bounds.left+(bounds.right-bounds.left)/2+r.offsetX;
@@ -251,6 +257,7 @@ bool displayOverlay(const Reticle& r,const RECT&bounds){
 void refreshOverlay(){
     if(!app.enabled){hideOverlay();return;}
     HWND fg=GetForegroundWindow();
+    if(app.quick){if(fg==app.quick)fg=app.quickTarget;else if(fg!=app.quickTarget)closeQuick();}
     if(!fg||IsIconic(fg)||!IsWindowVisible(fg)){hideOverlay();return;}
     const auto path=foregroundPath(fg);
     if(path.empty()||blocked(path)){hideOverlay();return;}
@@ -264,7 +271,7 @@ void refreshOverlay(){
     rc={tl.x,tl.y,br.x,br.y};
     const auto&g=app.games[profile];const auto&r=g.styles[g.active];
     if(!displayOverlay(r,rc)){hideOverlay();return;}
-    app.activeWindow=fg;app.activeGame=profile;
+    app.activeWindow=fg;app.activeGame=profile;quickRegistration(true);
 }
 void CALLBACK eventHook(HWINEVENTHOOK,DWORD event,HWND h,LONG object,LONG child,DWORD,DWORD){
     if(!app.editor)return;
@@ -459,11 +466,12 @@ UINT modifiers(WORD key){
 }
 bool registerKeys(const std::array<WORD,KeyCount>& keys){
     for(int i=0;i<KeyCount;++i)UnregisterHotKey(app.editor,HotkeyBase+i);
-    bool ok=true;
+    app.quickRegistered=false;bool ok=true;
     for(int i=0;i<KeyCount;++i){
         auto k=keys[i];const BYTE mods=HIBYTE(k);int n=((mods&HOTKEYF_CONTROL)?1:0)+((mods&HOTKEYF_SHIFT)?1:0)+((mods&HOTKEYF_ALT)?1:0);
         if(!LOBYTE(k)||n<2||!RegisterHotKey(app.editor,HotkeyBase+i,modifiers(k),LOBYTE(k)))ok=false;
     }
+    UnregisterHotKey(app.editor,HotkeyBase+8); // validate the binding, but hold it only for a permitted foreground app.
     if(!ok)for(int i=0;i<KeyCount;++i)UnregisterHotKey(app.editor,HotkeyBase+i);
     return ok;
 }
@@ -473,7 +481,7 @@ void applyKeys(){
     for(int i=0;i<KeyCount;++i){const BYTE mods=HIBYTE(candidate[i]);int n=((mods&HOTKEYF_CONTROL)?1:0)+((mods&HOTKEYF_SHIFT)?1:0)+((mods&HOTKEYF_ALT)?1:0);if(!LOBYTE(candidate[i])||n<2){setStatus(L"Use at least two modifier keys for every shortcut.");return;}for(int j=0;j<i;++j)if(candidate[i]==candidate[j]){setStatus(L"Two shortcuts use the same key combination.");return;}}
     const auto previous=app.keys;
     if(registerKeys(candidate)){
-        app.keys=candidate;app.dirty=true;setStatus(saveConfig()?L"Hotkeys registered and saved.":L"Hotkeys registered; save failed.");return;
+        app.keys=candidate;refreshOverlay();app.dirty=true;setStatus(saveConfig()?L"Hotkeys registered and saved.":L"Hotkeys registered; save failed.");return;
     }
     const bool restored=registerKeys(previous);
     for(int i=0;i<KeyCount;++i)SendMessageW(control(HotkeyBase+i),HKM_SETHOTKEY,previous[i],0);
@@ -500,7 +508,7 @@ void selectWeapon(int index,bool relative=false){
     app.dirty=true;refreshOverlay();
     // Save on explicit Save/close, not on every hotkey; no extra disk work during a game.
 }
-void showEditor(){
+void showEditor(){closeQuick();
     ShowWindow(app.editor,SW_RESTORE);SetForegroundWindow(app.editor);hideOverlay();InvalidateRect(app.preview,nullptr,FALSE);
 }
 void trayMenu(){
@@ -633,13 +641,13 @@ void addControls(){
     label(L"GLOBAL SHORTCUTS  /  controls BOER only",418,169,580,22,app.smallFont);
     label(L"Choose a key combination, then Apply. Conflicts restore your last working set.",418,199,590,43);
     for(int i=0;i<KeyCount;++i){
-        int x=418+(i%2)*300,y=251+(i/2)*58;
+        int x=418+(i%2)*300,y=245+(i/2)*51;
         label(HotkeyLabels[i],x,y+4,141);
         make(HOTKEY_CLASSW,L"",WS_TABSTOP,x+145,y,145,34,HotkeyBase+i,WS_EX_CLIENTEDGE);
         SendMessageW(control(HotkeyBase+i),HKM_SETHOTKEY,app.keys[i],0);
         SendMessageW(control(HotkeyBase+i),HKM_SETRULES,HKCOMB_NONE,MAKELPARAM(HOTKEYF_CONTROL|HOTKEYF_SHIFT,0));
     }
-    button(L"Apply shortcuts",418,502,236,40,IdApplyKeys);
+    button(L"Apply shortcuts",418,518,236,40,IdApplyKeys);
     label(L"Close to tray to edit later without closing your approved app.",418,565,580,42,app.smallFont);
     app.buildingPage=-1;
     make(L"STATIC",L"Paused • add an approved app; preview is always available.",SS_LEFT,26,654,725,28,IdStatus,0,app.smallFont);
@@ -689,6 +697,63 @@ LRESULT CALLBACK previewProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         EndPaint(h,&ps);return 0;
     }
     return DefWindowProcW(h,msg,w,l);
+}
+constexpr int QSlot=900,QPrev=910,QNext=911,QMinus=912,QPlus=913,QOpacityDown=914,QOpacityUp=915,QColor=916,QFull=917,QClose=918,QInfo=919;
+void syncQuick(){
+    if(!app.quick)return;
+    auto&r=editing();std::wstring status=std::wstring(Weapons[app.selectedWeapon])+L"  |  Size "+std::to_wstring(r.length)+L"  |  Opacity "+std::to_wstring(r.opacity)+L"%";
+    SetWindowTextW(GetDlgItem(app.quick,QInfo),status.c_str());InvalidateRect(app.quickPreview,nullptr,FALSE);
+}
+LRESULT CALLBACK quickProc(HWND h,UINT msg,WPARAM w,LPARAM l){
+    switch(msg){
+    case WM_CTLCOLORSTATIC: SetTextColor(reinterpret_cast<HDC>(w),Ink);SetBkColor(reinterpret_cast<HDC>(w),Surface);return reinterpret_cast<LRESULT>(app.dark);
+    case WM_COMMAND:{
+        int id=LOWORD(w);
+        if(id==QClose){closeQuick(true);refreshOverlay();return 0;}
+        if(id==QFull){closeQuick();showEditor();return 0;}
+        // Recheck the permitted target before any live edit.
+        refreshOverlay();if(!app.quick||app.activeGame<1)return 0;
+        app.selectedGame=app.activeGame;app.selectedWeapon=app.games[app.activeGame].active;
+        if(id>=QSlot&&id<QSlot+WeaponCount){app.selectedWeapon=id-QSlot;app.games[app.selectedGame].active=app.selectedWeapon;}
+        else if(id==QPrev||id==QNext){app.quickPreset=(app.quickPreset+(id==QNext?1:11))%12;editing()=gallery()[app.quickPreset].style;}
+        else if(id==QMinus)editing().length--;
+        else if(id==QPlus)editing().length++;
+        else if(id==QOpacityDown)editing().opacity-=10;
+        else if(id==QOpacityUp)editing().opacity+=10;
+        else if(id==QColor){constexpr std::array<std::uint32_t,7> palette{0xffffff,0x25ef83,0x62d9ff,0xffda48,0xff6679,0xc992ff,0xffa848};auto r=std::find(palette.begin(),palette.end(),editing().color);editing().color= r==palette.end()||r+1==palette.end()?palette[0]:*(r+1);}
+        else return 0;
+        editing()=clamp(editing());app.dirty=true;populateGames();syncEditor();syncQuick();refreshOverlay();return 0;
+    }
+    case WM_CLOSE:closeQuick(true);refreshOverlay();return 0;
+    case WM_KEYDOWN:if(w==VK_ESCAPE){closeQuick(true);refreshOverlay();return 0;}break;
+    }
+    return DefWindowProcW(h,msg,w,l);
+}
+void toggleQuick(){
+    if(app.quick){closeQuick(true);refreshOverlay();return;}
+    refreshOverlay();if(!app.enabled||app.activeGame<1||!app.activeWindow||GetForegroundWindow()!=app.activeWindow)return;
+    HWND target=app.activeWindow;int index=app.activeGame;
+    RECT r{};if(!GetWindowRect(target,&r))return;
+    UINT dpi=GetDpiForWindow(target);if(!dpi)dpi=96;
+    auto n=[dpi](int v){return MulDiv(v,dpi,96);};
+    RECT frame{0,0,n(340),n(324)};AdjustWindowRectExForDpi(&frame,WS_POPUP|WS_CAPTION|WS_SYSMENU,FALSE,WS_EX_TOOLWINDOW|WS_EX_TOPMOST,dpi);
+    int W=frame.right-frame.left,H=frame.bottom-frame.top;
+    MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(MonitorFromWindow(target,MONITOR_DEFAULTTONEAREST),&mi);
+    int x=std::clamp(static_cast<int>(r.right-W-n(18)),static_cast<int>(mi.rcWork.left),static_cast<int>(std::max(mi.rcWork.left,mi.rcWork.right-W)));
+    int y=std::clamp(static_cast<int>(r.top+n(50)),static_cast<int>(mi.rcWork.top),static_cast<int>(std::max(mi.rcWork.top,mi.rcWork.bottom-H)));
+    app.quickTarget=target;app.selectedGame=index;app.selectedWeapon=app.games[index].active;
+    app.quick=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"BoerQuick",L"BOER  |  Quick editor",WS_POPUP|WS_CAPTION|WS_SYSMENU,x,y,W,H,nullptr,nullptr,app.instance,nullptr);
+    if(!app.quick){app.quickTarget=nullptr;return;}
+    auto c=[&](const wchar_t*cls,const wchar_t*t,DWORD flags,int id,int x,int y,int w,int h){HWND hWnd=CreateWindowExW(0,cls,t,WS_CHILD|WS_VISIBLE|flags,n(x),n(y),n(w),n(h),app.quick,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),app.instance,nullptr);SendMessageW(hWnd,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);return hWnd;};
+    c(L"STATIC",L"",SS_LEFT,QInfo,12,10,316,24);
+    for(int i=0;i<WeaponCount;++i)c(L"BUTTON",Weapons[i],WS_TABSTOP,QSlot+i,12+i*80,40,76,26);
+    app.quickPreview=c(L"BoerPreview",L"",0,0,12,76,316,105);
+    c(L"BUTTON",L"< Preset",WS_TABSTOP,QPrev,12,188,152,28);c(L"BUTTON",L"Preset >",WS_TABSTOP,QNext,176,188,152,28);
+    c(L"BUTTON",L"Size -",WS_TABSTOP,QMinus,12,223,76,28);c(L"BUTTON",L"Size +",WS_TABSTOP,QPlus,92,223,76,28);
+    c(L"BUTTON",L"Opacity -",WS_TABSTOP,QOpacityDown,172,223,76,28);c(L"BUTTON",L"Opacity +",WS_TABSTOP,QOpacityUp,252,223,76,28);
+    c(L"BUTTON",L"Cycle color",WS_TABSTOP,QColor,12,260,100,30);c(L"BUTTON",L"Full editor",WS_TABSTOP,QFull,120,260,100,30);c(L"BUTTON",L"Close / Esc",WS_TABSTOP,QClose,228,260,100,30);
+    populateGames();syncEditor();syncQuick();
+    ShowWindow(app.quick,SW_SHOW);SetForegroundWindow(app.quick);UpdateWindow(app.quick);refreshOverlay();
 }
 LRESULT CALLBACK overlayProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(msg==WM_NCHITTEST)return HTTRANSPARENT;
@@ -753,7 +818,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         }break;
     }
     case WM_HOTKEY:
-        switch(static_cast<int>(w)-HotkeyBase){case 0:selectWeapon(1,true);break;case 1:selectWeapon(-1,true);break;case 2:toggleEnabled();break;case 3:showEditor();break;default:if(w>=HotkeyBase+4&&w<HotkeyBase+KeyCount)selectWeapon(static_cast<int>(w)-(HotkeyBase+4));break;}return 0;
+        switch(static_cast<int>(w)-HotkeyBase){case 0:selectWeapon(1,true);break;case 1:selectWeapon(-1,true);break;case 2:toggleEnabled();break;case 3:showEditor();break;case 8:toggleQuick();break;default:if(w>=HotkeyBase+4&&w<HotkeyBase+8)selectWeapon(static_cast<int>(w)-(HotkeyBase+4));break;}return 0;
     case RefreshMsg:refreshOverlay();return 0;
     case TrayMsg:if(l==WM_RBUTTONUP)trayMenu();else if(l==WM_LBUTTONUP)showEditor();return 0;
     case WM_CLOSE:if(app.tray){if(app.dirty)saveConfig();ShowWindow(h,SW_HIDE);refreshOverlay();}else destroyApp();return 0;
@@ -767,7 +832,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(app.foregroundHook)UnhookWinEvent(app.foregroundHook);if(app.locationHook)UnhookWinEvent(app.locationHook);if(app.minimizeHook)UnhookWinEvent(app.minimizeHook);
         if(app.tray)Shell_NotifyIconW(NIM_DELETE,&app.notify);
         for(int i=0;i<KeyCount;++i)UnregisterHotKey(h,HotkeyBase+i);
-        if(app.overlay)DestroyWindow(app.overlay);
+        closeQuick();if(app.overlay)DestroyWindow(app.overlay);
         PostQuitMessage(0);return 0;
     }
     return DefWindowProcW(h,msg,w,l);
@@ -780,6 +845,7 @@ bool init(HINSTANCE i,bool selfTest){
     WNDCLASSW wc{};wc.hInstance=i;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=app.dark;wc.lpfnWndProc=editorProc;wc.lpszClassName=L"BoerCrosshairEditor";wc.hIcon=LoadIconW(i,MAKEINTRESOURCEW(102));if(!wc.hIcon)wc.hIcon=LoadIconW(nullptr,IDI_APPLICATION);
     if(!RegisterClassW(&wc))return false;
     wc.lpfnWndProc=previewProc;wc.lpszClassName=L"BoerPreview";if(!RegisterClassW(&wc))return false;
+    wc.lpfnWndProc=quickProc;wc.lpszClassName=L"BoerQuick";if(!RegisterClassW(&wc))return false;
     wc.lpfnWndProc=overlayProc;wc.lpszClassName=L"BoerCrosshairOverlay";wc.hbrBackground=nullptr;if(!RegisterClassW(&wc))return false;
     RECT rc{0,0,BaseWidth,BaseHeight};AdjustWindowRectEx(&rc,WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,FALSE,0);
     app.editor=CreateWindowExW(0,L"BoerCrosshairEditor",L"BOER Crosshair — BOER Studio",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,rc.right-rc.left,rc.bottom-rc.top,nullptr,nullptr,i,nullptr);
@@ -801,6 +867,9 @@ bool init(HINSTANCE i,bool selfTest){
     app.taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
     app.tray=Shell_NotifyIconW(NIM_ADD,&app.notify)!=FALSE;
     ShowWindow(app.editor,SW_SHOW);UpdateWindow(app.editor);return true;
+}
+int quickFixture(HINSTANCE instance){
+    HWND h=CreateWindowExW(0,L"STATIC",L"BOER synthetic permitted fixture",WS_OVERLAPPEDWINDOW|WS_VISIBLE,40,40,850,560,nullptr,nullptr,instance,nullptr);if(!h)return 42;ShowWindow(h,SW_SHOW);SetForegroundWindow(h);MSG m{};while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}return 0;
 }
 int selfTest(){
     wchar_t temp[MAX_PATH]{};GetTempPathW(MAX_PATH,temp);
@@ -841,21 +910,43 @@ int selfTest(){
     loadConfig();if(app.games.size()!=2||app.games[1].name!=L"Arcade Test"||app.games[1].styles[2].angle!=39||app.selectedWeapon!=2||app.enabled)return 33;
     app.games.resize(1);app.selectedGame=0;app.selectedWeapon=0;populateGames();syncEditor();
     app.enabled=false;refreshOverlay();if(IsWindowVisible(app.overlay))return 19;
-    toggleEnabled();if(app.enabled)return 20; // no approved app: cannot enable
+    toggleEnabled();if(app.enabled)return 20;toggleQuick();if(app.quick||app.quickRegistered)return 40; // no approved app: cannot enable
     RECT synthetic{0,0,800,480}; // Test only: no game or third-party process is involved.
     if(!displayOverlay(editing(),synthetic))return 21;
     RECT actual{};if(!GetWindowRect(app.overlay,&actual)||actual.left!=144||actual.top!=-16)return 22;
     hideOverlay();if(IsWindowVisible(app.overlay))return 23;
     hideOverlay();RECT tight{100,100,260,260};if(!displayOverlay(editing(),tight))return 34;
     if(app.renderedClip.left<=0||app.renderedClip.top<=0||app.renderedClip.right>=Canvas||app.renderedClip.bottom>=Canvas)return 35;
+    hideOverlay();
+    // The second process is our own inert fixture, never a game or another user's program.
+    wchar_t exe[MAX_PATH]{};if(!GetModuleFileNameW(nullptr,exe,MAX_PATH))return 41;
+    std::wstring command=L"\""+std::wstring(exe)+L"\" --quick-fixture";STARTUPINFOW si{sizeof(si)};PROCESS_INFORMATION pi{};
+    if(!CreateProcessW(exe,command.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi))return 42;
+    struct Child{PROCESS_INFORMATION p;~Child(){TerminateProcess(p.hProcess,0);CloseHandle(p.hProcess);CloseHandle(p.hThread);}} child{pi};
+    HWND fixture=nullptr;for(int i=0;i<50&&!fixture;++i){Sleep(100);fixture=FindWindowW(L"STATIC",L"BOER synthetic permitted fixture");}
+    if(!fixture)return 43;
+    DWORD fixturePid=0;GetWindowThreadProcessId(fixture,&fixturePid);if(fixturePid!=pi.dwProcessId)return 44;
+    ShowWindow(fixture,SW_SHOW);SetForegroundWindow(fixture);Sleep(100);if(GetForegroundWindow()!=fixture)return 45;
+    app.enabled=true;refreshOverlay();if(app.activeGame!=-1||app.quickRegistered)return 46;toggleQuick();if(app.quick)return 47;
+    app.games.push_back({std::wstring(exe),L"Fixture",defaults(),0});
+    refreshOverlay();if(app.activeGame!=1)return 48;
+    toggleQuick();if(!app.quick||app.quickTarget!=fixture)return 49;
+    SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QSlot+2,BN_CLICKED),0);if(app.selectedWeapon!=2)return 50;
+    SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QNext,BN_CLICKED),0);if(!sameStyle(editing(),gallery()[app.quickPreset].style))return 51;
+    SendMessageW(app.quick,WM_COMMAND,MAKEWPARAM(QPlus,BN_CLICKED),0);
+    closeQuick(true);if(app.quick)return 52;
+    SetForegroundWindow(app.editor);refreshOverlay();if(app.quickRegistered||IsWindowVisible(app.overlay))return 53;
+    auto old=app.keys;SendMessageW(control(HotkeyBase+8),HKM_SETHOTKEY,old[0],0);applyKeys();if(app.keys!=old)return 54;
     hideOverlay();std::filesystem::remove(app.config,ec);DestroyWindow(app.editor);return 0;
 }
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
     int argc=0;LPWSTR*argv=CommandLineToArgvW(GetCommandLineW(),&argc);
+    bool fixture=argc>1&&wcscmp(argv[1],L"--quick-fixture")==0;
     bool self=argc>1&&wcscmp(argv[1],L"--self-test")==0;
     bool benchmark=argc>1&&wcscmp(argv[1],L"--benchmark")==0;
     if(argv)LocalFree(argv);
+    if(fixture)return quickFixture(instance);
     if(self)return selfTest();
     if(benchmark){
         app.benchmark=true;
@@ -873,7 +964,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
     loadConfig();
     if(!init(instance,false)){MessageBoxW(nullptr,L"BOER Crosshair could not create its native Windows interface.",L"BOER Crosshair",MB_OK|MB_ICONERROR);CloseHandle(singleton);return 3;}
     MSG message{};
-    while(GetMessageW(&message,nullptr,0,0)>0){if(!IsDialogMessageW(app.editor,&message)){TranslateMessage(&message);DispatchMessageW(&message);}}
+    while(GetMessageW(&message,nullptr,0,0)>0){if(app.quick&&(message.hwnd==app.quick||IsChild(app.quick,message.hwnd))){if(message.message==WM_KEYDOWN&&message.wParam==VK_ESCAPE){closeQuick(true);refreshOverlay();continue;}if(IsDialogMessageW(app.quick,&message))continue;}if(!IsDialogMessageW(app.editor,&message)){TranslateMessage(&message);DispatchMessageW(&message);}}
     if(app.font)DeleteObject(app.font);if(app.heading)DeleteObject(app.heading);if(app.smallFont)DeleteObject(app.smallFont);if(app.dark)DeleteObject(app.dark);
     ReleaseMutex(singleton);CloseHandle(singleton);return static_cast<int>(message.wParam);
 }
