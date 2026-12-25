@@ -6,9 +6,14 @@
 
 An original BOER Studio project by Jesse Bohmer. This is a newly released project, first released in December 2026; it is not an established security-reviewed product. No Electron, web server, background model, GPU inference, screen recording, game-memory access, DLL injection, drivers, automation, or anti-cheat bypass. The preview is yours to customize independently of any game.
 
-## Download — Windows 10 / 11 x64
+## Windows downloads temporarily paused
 
-1. Choose a download: [v0.2 stable (the exact Windows review build)](https://github.com/Thatboer/BOER-Crosshair/releases/download/build-3/BOER-Crosshair.exe) or [v0.9 development previews](https://github.com/Thatboer/BOER-Crosshair/releases) (choose the newest prerelease's single BOER-Crosshair.exe asset). No archive extraction or installer. The app runs as your normal user, not administrator. It starts **paused** every time.
+> [!WARNING]
+> A user reported a severe Trojan detection in a downloaded BOER Crosshair executable on December 25, 2026. The exact affected file and cause are still under investigation. Do not download, run, restore, or allow previous executables, and do not disable Windows security protections. The [browser designer](https://thatboer.github.io/BOER-Crosshair/) remains available without installing an executable. Automated build tests and hashes are not malware clearance.
+
+## Desktop workflow (reference only; downloads paused)
+
+1. Desktop testing is on hold pending the security investigation. The remaining workflow is retained for reference only.
 2. Create a custom shape in the **Default designer**, or browse the 24 original visual presets; the preview has three backgrounds and 1×–6× zoom. Use **Quick start** at any time.
 3. Only for an application and mode that explicitly permit external crosshairs: **Add permitted application**, select its actual executable, and confirm. The exact foreground executable path is matched; other windows never display the overlay.
 4. Rename or duplicate approved app profiles, then edit General, AR / rifle, Shotgun, or Sniper independently. Configure the desired profile, Save profiles, and enable. The desktop and other applications do not get a generic always-on crosshair.
@@ -33,9 +38,9 @@ All nine are rebindable. Ctrl+E is registered only while an explicitly approved 
 
 The default workspace is a simple three-step walkthrough: choose a preset (clicking a preset opens Customize), customize the essentials, then use Continue to setup. Select Add permitted application and approve the precise executable, then Enable overlay. For an existing permitted profile, Copy current default crosshair to app can apply the default design to the selected weapon slot. Advanced reveals full layers, weapon slots, transforms, keybinds and profile import/export controls. The overlay remains paused at launch, and every new executable requires explicit approval.
 
-**Updating from a previous version:** first select Exit inside the old editor or its tray menu. Closing using the ordinary window X hides the app in the tray; it does not exit. Launch the new executable afterward. v0.3.1 and later show an explicit warning when another version is already running, rather than silently displaying its editor. Settings remain intact.
+**If a previous version is running:** select Exit inside the old editor or its tray menu. Closing using the ordinary window X hides the app in the tray; it does not exit. Do not launch another executable during the investigation. v0.3.1 and later show an explicit warning when another version is already running, rather than silently displaying its editor. Settings remain intact.
 
-The preview introduces an original BOER studio layout inspired by the general live-editor, gallery, and keybinding workflow described on Crosshair X’s official product site. The studio adds per-application/weapon session undo/redo (40 edits per stack), direct canvas drag to position the selected visual layer, arrow-key nudges (Shift moves 5 pixels), mouse-wheel zoom, a toggleable selection guide, clear layer cards, and local gallery sorting/saved-state indicators. The v0.8 refresh includes a restrained BOER Crosshair brand and matching Windows icon, native Lucide outlined actions, centered preview sampling, aligned controls and typography, and adds actual local Discover metrics, actionable empty states, a persistent current-reticle thumbnail, keyboard gallery arrows/Space, compact in-card save/favorite actions, improved compact-window scaling and dark steppers/inputs. Settings supports exact X/Y entry with validation and undo. Ctrl+Z / Ctrl+Y operate only inside the Designer (text/hotkey fields retain their native key handling). History is session-only; saved designs and settings remain persistent. The refined studio is resizable and maximizable with proportional native control scaling, an immersive dark Windows title bar where supported, rounded card and button states, a clear two-tab Geometry / Transform inspector, violet sliders, and 1×–6× canvas preview zoom (the overlay remains actual pixels). The new sidebar offers Discover (curated original designs and accurate local counts), Browse (searchable 24 original presets by visual category and paging), Saved designs (up to 48 named local creations, favorites, search, categories and paging), Designer (large canvas, up to two independent visual layers per weapon with precise position, rotation, geometry, colors and opacity), App profiles, Keybinds and Settings. Save and reuse entire composite designs, duplicate or remove the second layer, and adjust current-layer size and position from Settings. No community server or social statistics are included. It is not a clone; no proprietary assets or code are used. The existing v0.2 release remains the stable download and the exact build currently under review. The preview is unsigned and is not part of that review.
+The preview introduces an original BOER studio layout inspired by the general live-editor, gallery, and keybinding workflow described on Crosshair X’s official product site. The studio adds per-application/weapon session undo/redo (40 edits per stack), direct canvas drag to position the selected visual layer, arrow-key nudges (Shift moves 5 pixels), mouse-wheel zoom, a toggleable selection guide, clear layer cards, and local gallery sorting/saved-state indicators. The v0.8 refresh includes a restrained BOER Crosshair brand and matching Windows icon, native Lucide outlined actions, centered preview sampling, aligned controls and typography, and adds actual local Discover metrics, actionable empty states, a persistent current-reticle thumbnail, keyboard gallery arrows/Space, compact in-card save/favorite actions, improved compact-window scaling and dark steppers/inputs. Settings supports exact X/Y entry with validation and undo. Ctrl+Z / Ctrl+Y operate only inside the Designer (text/hotkey fields retain their native key handling). History is session-only; saved designs and settings remain persistent. The refined studio is resizable and maximizable with proportional native control scaling, an immersive dark Windows title bar where supported, rounded card and button states, a clear two-tab Geometry / Transform inspector, violet sliders, and 1×–6× canvas preview zoom (the overlay remains actual pixels). The new sidebar offers Discover (curated original designs and accurate local counts), Browse (searchable 24 original presets by visual category and paging), Saved designs (up to 48 named local creations, favorites, search, categories and paging), Designer (large canvas, up to two independent visual layers per weapon with precise position, rotation, geometry, colors and opacity), App profiles, Keybinds and Settings. Save and reuse entire composite designs, duplicate or remove the second layer, and adjust current-layer size and position from Settings. No community server or social statistics are included. It is not a clone; no proprietary assets or code are used. All previous desktop releases are unsigned and should not be used while the current investigation is pending.
 
 ## Quick editor
 
@@ -55,13 +60,12 @@ Four weapon slots per approved application, copied from your default designer wh
 
 ## Build and verify
 
-On a Windows x64 machine with Visual Studio C++ Build Tools and CMake:
+Historical source build instructions, retained for audit reference. Do not build or run an executable for normal use during the security pause.
 
 ```powershell
 cmake -S . -B build -A x64
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
-.\build\Release\BOER-Crosshair.exe
 ```
 
 Without Windows, the geometry/premultiplied-color/preset/policy core is portable C++17:
