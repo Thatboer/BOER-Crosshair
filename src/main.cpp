@@ -859,7 +859,7 @@ void addControls(){
     app.buildingPage=2;
     label(L"Application profiles",202,111,1040,39,app.heading);
     label(L"Choose an exact executable only if its publisher and mode permit overlays.",204,164,1020,28);
-    button(L"+ Add permitted application",202,216,350,52,IdAdd);button(L"Remove selected profile",566,216,350,52,IdRemove);
+    button(L"Add permitted application",202,216,350,52,IdAdd);button(L"Remove selected profile",566,216,350,52,IdRemove);
     button(L"Rename selected profile",202,282,350,45,IdRename);button(L"Duplicate to approved app",566,282,350,45,IdDuplicate);
     label(L"IMPORT AND EXPORT",204,359,1010,24,app.smallFont);
     label(L"Transfer your designs without sharing executable paths or overlay permissions.",204,396,1010,30);
@@ -962,7 +962,7 @@ void drawIconLabel(HDC dc,RECT r,const std::wstring&title,Icon icon,COLORREF sha
     if(icon!=Icon::None&&textSize.cx+size+gap<=available){int x=r.left+(available-textSize.cx-size-gap)/2;boer_icons::draw(dc,icon,x,(r.top+r.bottom-size)/2,size,shade);r.left=x+size+gap;r.right=r.left+textSize.cx+1;}
     DrawTextW(dc,title.c_str(),-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
 }
-Icon editorActionIcon(int id){switch(id){case IdUndo:return Icon::Undo2;case IdRedo:return Icon::Redo2;case IdSave:case IdSaveDesign:return Icon::Save;case IdQuit:return Icon::LogOut;case IdOnboarding:return Icon::CircleHelp;case IdLayerAdd:return Icon::Plus;case IdLayerCopy:return Icon::Copy;case IdLayerRemove:return Icon::Trash2;case IdCanvasCenter:return Icon::Crosshair;case QPrev:return Icon::ChevronLeft;case QNext:return Icon::ChevronRight;case QMinus:case QOpacityDown:return Icon::Minus;case QPlus:case QOpacityUp:return Icon::Plus;case QFull:return Icon::SquarePen;case QClose:return Icon::X;default:return Icon::None;}}
+Icon editorActionIcon(int id){switch(id){case IdUndo:return Icon::Undo2;case IdRedo:return Icon::Redo2;case IdSave:case IdSaveDesign:return Icon::Save;case IdQuit:return Icon::LogOut;case IdOnboarding:return Icon::CircleHelp;case IdLayerAdd:return Icon::Plus;case IdLayerCopy:return Icon::Copy;case IdLayerRemove:return Icon::Trash2;case IdCanvasCenter:return Icon::Crosshair;case IdAdd:return Icon::Plus;case IdRemove:return Icon::Trash2;case IdRename:case IdSavedRename:return Icon::SquarePen;case IdDuplicate:return Icon::Copy;case IdExport:case IdProfileExport:return Icon::Upload;case IdImport:case IdProfileImport:return Icon::Download;case IdSavedDelete:return Icon::Trash2;case IdApplyKeys:return Icon::Check;case QPrev:return Icon::ChevronLeft;case QNext:return Icon::ChevronRight;case QMinus:case QOpacityDown:return Icon::Minus;case QPlus:case QOpacityUp:return Icon::Plus;case QFull:return Icon::SquarePen;case QClose:return Icon::X;default:return Icon::None;}}
 LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     int state=SaveDC(d.hDC);auto font=reinterpret_cast<HFONT>(SendMessageW(d.hwndItem,WM_GETFONT,0,0));if(font)SelectObject(d.hDC,font);
     const int id=static_cast<int>(d.CtlID);RECT r=d.rcItem;
@@ -999,7 +999,7 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
         SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,disabled?RGB(123,119,144):Ink);
         auto title=textOf(d.hwndItem,100);if(id==QMinus||id==QPlus)title=L"Size";else if(id==QOpacityDown||id==QOpacityUp)title=L"Opacity";else if(id==QPrev)title=L"Prev";else if(id==QNext)title=L"Next";else if(id==QFull)title=L"Editor";else if(id==QClose)title=L"Close";r.left+=px(id>=QPrev&&id<=QClose?6:10);r.right-=px(id>=QPrev&&id<=QClose?6:10);
         if(page>=0){drawNavIcon(d.hDC,page,r,active);r.left+=px(26);}
-        if(id==IdEnable){COLORREF status=app.enabled?RGB(121,231,166):Accent;HBRUSH b=CreateSolidBrush(status);auto ob=SelectObject(d.hDC,b),op=SelectObject(d.hDC,GetStockObject(NULL_PEN));int cy=(r.top+r.bottom)/2,k=px(5);Ellipse(d.hDC,r.left+px(8),cy-k,r.left+px(8)+2*k,cy+k);SelectObject(d.hDC,ob);SelectObject(d.hDC,op);DeleteObject(b);r.left+=px(25);}
+        if(id==IdEnable){COLORREF status=app.enabled?RGB(121,231,166):Accent;int size=std::max(15,px(20));boer_icons::draw(d.hDC,app.enabled?Icon::Pause:Icon::Play,r.left,(r.top+r.bottom-size)/2,size,status);r.left+=size+std::max(6,px(8));}
         if(id==IdColorChoose||id==IdOutlineChoose||id==916){auto c=id==IdOutlineChoose?editing().outlineColor:editing().color;RECT chip{r.left+2,r.top+px(7),r.left+px(21),r.bottom-px(7)};rounded(d.hDC,chip,rgb24(c),Edge,px(5));r.left+=px(22);}
         if(page>=0||id==IdEnable)DrawTextW(d.hDC,title.c_str(),-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);else drawIconLabel(d.hDC,r,title,editorActionIcon(id),disabled?RGB(123,119,144):Ink);
     }
@@ -1282,6 +1282,7 @@ int selfTest(bool showQuick=false){
     if(!init(GetModuleHandleW(nullptr),true))return 11;
     if(!boer_icons::verify())return 113;
     if(!control(NumericSpinBase)||!control(FlagBase+4)||!control(IdGame))return 116;
+    if(textOf(control(IdAdd))!=L"Add permitted application"||editorActionIcon(IdProfileExport)!=Icon::Upload||editorActionIcon(IdApplyKeys)!=Icon::Check)return 118;
     if(editorActionIcon(IdUndo)!=Icon::Undo2||editorActionIcon(IdRedo)!=Icon::Redo2||editorActionIcon(IdSave)!=Icon::Save||textOf(control(IdUndo)).find(L"↶")!=std::wstring::npos)return 115;
     if(!FindResourceW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(103),RT_RCDATA))return 114;
     if(app.keys[8]!=MAKEWORD('E',HOTKEYF_CONTROL))return 55;
