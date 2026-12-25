@@ -605,8 +605,8 @@ void layoutToClient(HWND h){
     app.originY=std::max(0,static_cast<int>((client.bottom-pxY(BaseHeight))/2));
     HDWP group=BeginDeferWindowPos(static_cast<int>(app.layoutControls.size()));
     for(std::size_t i=0;i<app.layoutControls.size();++i){
-        const auto&b=app.layoutBounds[i];HWND c=app.layoutControls[i];if(group)group=DeferWindowPos(group,c,nullptr,app.originX+pxX(b[0]),app.originY+pxY(b[1]),pxX(b[2]),pxY(b[3]),SWP_NOACTIVATE|SWP_NOZORDER);
-        else MoveWindow(c,app.originX+px(b[0]),app.originY+px(b[1]),px(b[2]),px(b[3]),FALSE);
+        const auto&b=app.layoutBounds[i];HWND c=app.layoutControls[i];int l=pxX(b[0]),t=pxY(b[1]),width=pxX(b[0]+b[2])-l,height=pxY(b[1]+b[3])-t;if(group)group=DeferWindowPos(group,c,nullptr,app.originX+l,app.originY+t,width,height,SWP_NOACTIVATE|SWP_NOZORDER);
+        else MoveWindow(c,app.originX+l,app.originY+t,width,height,FALSE);
     }
     if(group)EndDeferWindowPos(group);
     for(int id:{IdGame,IdWeapon,IdBg,IdZoom,IdLayer,IdCategory,IdSavedCategory,IdBrowseSort,IdSavedSort})if(control(id)){SendMessageW(control(id),CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),pxY(28));SendMessageW(control(id),CB_SETITEMHEIGHT,0,pxY(26));}
@@ -879,9 +879,9 @@ void addControls(){
     button(L"Apply shortcuts",202,663,240,39,IdApplyKeys);label(L"Ctrl+E quick editor works only in an approved foreground app.",460,673,720,25,app.smallFont);
     app.buildingPage=4;
     label(L"Discover",202,111,1040,39,app.heading);
-    make(L"STATIC",L"BOER STUDIO  /  YOUR SPACE",SS_LEFT|SS_NOPREFIX,230,164,975,24,IdHeroKicker,0,app.smallFont);
-    make(L"STATIC",L"Make your crosshair yours.",SS_LEFT|SS_NOPREFIX,230,197,975,42,IdHeroTitle,0,app.heading);
-    make(L"STATIC",L"Design from scratch or explore our original collection. Every detail stays yours.",SS_LEFT|SS_NOPREFIX,230,240,975,22,IdHeroSub);
+    make(L"STATIC",L"LOCAL WORKSPACE",SS_LEFT|SS_NOPREFIX,230,164,975,24,IdHeroKicker,0,app.smallFont);
+    make(L"STATIC",L"Your design library",SS_LEFT|SS_NOPREFIX,230,197,975,42,IdHeroTitle,0,app.heading);
+    make(L"STATIC",L"Choose an original preset or edit your own reticle. Designs are saved on this PC.",SS_LEFT|SS_NOPREFIX,230,240,975,22,IdHeroSub);
     make(L"STATIC",L"24",SS_LEFT,244,274,266,35,IdStatOriginal,0,app.heading);label(L"ORIGINAL PRESETS",244,314,266,21,app.smallFont);
     make(L"STATIC",L"0",SS_LEFT,570,274,266,35,IdStatSaved,0,app.heading);label(L"SAVED LOCALLY",570,314,266,21,app.smallFont);
     make(L"STATIC",L"0",SS_LEFT,896,274,266,35,IdStatFavorite,0,app.heading);label(L"FAVORITES",896,314,266,21,app.smallFont);
@@ -962,7 +962,7 @@ void drawIconLabel(HDC dc,RECT r,const std::wstring&title,Icon icon,COLORREF sha
     if(icon!=Icon::None&&textSize.cx+size+gap<=available){int x=r.left+(available-textSize.cx-size-gap)/2;boer_icons::draw(dc,icon,x,(r.top+r.bottom-size)/2,size,shade);r.left=x+size+gap;r.right=r.left+textSize.cx+1;}
     DrawTextW(dc,title.c_str(),-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
 }
-Icon editorActionIcon(int id){switch(id){case IdUndo:return Icon::Undo2;case IdRedo:return Icon::Redo2;case IdSave:case IdSaveDesign:return Icon::Save;case IdQuit:return Icon::LogOut;case IdOnboarding:return Icon::CircleHelp;case IdLayerAdd:return Icon::Plus;case IdLayerCopy:return Icon::Copy;case IdLayerRemove:return Icon::Trash2;case IdCanvasCenter:return Icon::Crosshair;case IdAdd:return Icon::Plus;case IdRemove:return Icon::Trash2;case IdRename:case IdSavedRename:return Icon::SquarePen;case IdDuplicate:return Icon::Copy;case IdExport:case IdProfileExport:return Icon::Upload;case IdImport:case IdProfileImport:return Icon::Download;case IdSavedDelete:return Icon::Trash2;case IdApplyKeys:case IdApplyPosition:return Icon::Check;case IdCenter:return Icon::Crosshair;case IdReset:return Icon::Undo2;case IdGuides:return Icon::Scan;case IdInspectShape:return Icon::LayoutGrid;case IdInspectTransform:return Icon::Move;case IdSizeDown:return Icon::Minus;case IdSizeUp:return Icon::Plus;case IdPosLeft:return Icon::ArrowLeft;case IdPosRight:return Icon::ArrowRight;case IdPosUp:return Icon::ArrowUp;case IdPosDown:return Icon::ArrowDown;case QPrev:return Icon::ChevronLeft;case QNext:return Icon::ChevronRight;case QMinus:case QOpacityDown:return Icon::Minus;case QPlus:case QOpacityUp:return Icon::Plus;case QFull:return Icon::SquarePen;case QClose:return Icon::X;default:return Icon::None;}}
+Icon editorActionIcon(int id){switch(id){case IdUndo:return Icon::Undo2;case IdRedo:return Icon::Redo2;case IdSave:case IdSaveDesign:return Icon::Save;case IdQuit:return Icon::LogOut;case IdOnboarding:return Icon::CircleHelp;case IdLayerAdd:return Icon::Plus;case IdLayerCopy:return Icon::Copy;case IdLayerRemove:return Icon::Trash2;case IdCanvasCenter:return Icon::Crosshair;case IdAdd:return Icon::Plus;case IdRemove:return Icon::Trash2;case IdRename:case IdSavedRename:return Icon::SquarePen;case IdDuplicate:return Icon::Copy;case IdExport:case IdProfileExport:return Icon::Upload;case IdImport:case IdProfileImport:return Icon::Download;case IdSavedDelete:return Icon::Trash2;case IdDiscoverBrowse:return Icon::LayoutGrid;case IdDiscoverDesign:return Icon::PenTool;case IdDiscoverSaved:return Icon::Bookmark;case IdDiscoverRandom:return Icon::Shuffle;case IdBrowseClear:case IdSavedClear:return Icon::X;case IdSavedBrowseCTA:return Icon::Search;case IdSavedCreateCTA:return Icon::Plus;case IdApplyKeys:case IdApplyPosition:return Icon::Check;case IdCenter:return Icon::Crosshair;case IdReset:return Icon::Undo2;case IdGuides:return Icon::Scan;case IdInspectShape:return Icon::LayoutGrid;case IdInspectTransform:return Icon::Move;case IdSizeDown:return Icon::Minus;case IdSizeUp:return Icon::Plus;case IdPosLeft:return Icon::ArrowLeft;case IdPosRight:return Icon::ArrowRight;case IdPosUp:return Icon::ArrowUp;case IdPosDown:return Icon::ArrowDown;case QPrev:return Icon::ChevronLeft;case QNext:return Icon::ChevronRight;case QMinus:case QOpacityDown:return Icon::Minus;case QPlus:case QOpacityUp:return Icon::Plus;case QFull:return Icon::SquarePen;case QClose:return Icon::X;default:return Icon::None;}}
 LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     int state=SaveDC(d.hDC);auto font=reinterpret_cast<HFONT>(SendMessageW(d.hwndItem,WM_GETFONT,0,0));if(font)SelectObject(d.hDC,font);
     const int id=static_cast<int>(d.CtlID);RECT r=d.rcItem;
@@ -1015,6 +1015,7 @@ LRESULT sliderDraw(NMCUSTOMDRAW&d){
     RECT knob{cx-k,cy-k,cx+k+1,cy+k+1};rounded(d.hdc,knob,GetFocus()==h?RGB(216,195,255):Accent,RGB(245,236,255),2*k);
     if(GetFocus()==h){InflateRect(&knob,2,2);DrawFocusRect(d.hdc,&knob);}return CDRF_SKIPDEFAULT;
 }
+int previewSampleOffset(int delta,int zoom){const int shifted=delta+zoom/2;return shifted>=0?shifted/zoom:-((-shifted+zoom-1)/zoom);}
 LRESULT CALLBACK previewProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(msg==WM_ERASEBKGND)return 1;
     if(h==app.preview){
@@ -1032,11 +1033,11 @@ LRESULT CALLBACK previewProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         int W=rc.right,H=rc.bottom;
         if(W>0&&H>0&&W<=3072&&H<=3072){
             const int renderSize=768;auto src=renderLayers(baseEditing(),extraEditing(),renderSize,renderSize);std::vector<std::uint32_t> out(static_cast<std::size_t>(W)*H);
-            int z=h==app.quickPreview?std::min(2,app.zoom):std::max(1,app.zoom);const int grid=std::max(12,px(24));auto floorDiv=[z](int v){return v>=0?v/z:-((-v+z-1)/z);};
+            int z=h==app.quickPreview?std::min(2,app.zoom):std::max(1,app.zoom);const int grid=std::max(12,px(24));
             for(int y=0;y<H;++y)for(int x=0;x<W;++x){
                 int dx=x-W/2,dy=y-H/2;bool axis=dx==0||dy==0,major=dx%(grid*4)==0||dy%(grid*4)==0,minor=dx%grid==0||dy%grid==0;
                 std::uint32_t bg=app.background==1?(axis?0xb8bcc8:minor?0xcdd0d9:0xe0e2e9):app.background==2?(axis?0x9092a0:minor?0x777b88:0x686b79):axis?0x403750:major?0x30283c:minor?0x252031:0x191722;
-                int sx=floorDiv(dx)+renderSize/2,sy=floorDiv(dy)+renderSize/2;
+                int sx=previewSampleOffset(dx,z)+renderSize/2,sy=previewSampleOffset(dy,z)+renderSize/2;
                 std::uint32_t p=(sx>=0&&sy>=0&&sx<renderSize&&sy<renderSize)?src[static_cast<std::size_t>(sy)*renderSize+sx]:0;
                 out[static_cast<std::size_t>(y)*W+x]=blend(p,bg);
             }
@@ -1129,7 +1130,7 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         RECT title{mark.right+std::max(6,px(9)),brand.top+pxY(8),brand.right,brand.top+pxY(42)};RECT sub{title.left,title.bottom-pxY(1),brand.right,brand.bottom-pxY(7)};
         SetBkMode(dc,TRANSPARENT);auto brandOld=SelectObject(dc,app.heading);SetTextColor(dc,Ink);DrawTextW(dc,L"BOER",-1,&title,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(dc,app.font);SetTextColor(dc,Muted);DrawTextW(dc,L"Crosshair",-1,&sub,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(dc,brandOld);
         if(app.page==0){RECT props=layoutRect(744,114,1260,711);rounded(dc,props,Panel,Edge,px(14));}
-        else if(app.page==4){RECT hero=layoutRect(202,153,1245,368);rounded(dc,hero,Panel,RGB(80,65,112),px(16));for(int i=0;i<3;++i){RECT stat=layoutRect(230+i*326,264,540+i*326,346);rounded(dc,stat,Field,Edge,px(10));}RECT accent=layoutRect(202,174,207,348);HBRUSH b=CreateSolidBrush(Accent);FillRect(dc,&accent,b);DeleteObject(b);}
+        else if(app.page==4){RECT hero=layoutRect(202,153,1245,368);rounded(dc,hero,Panel,Edge,px(12));for(int i=0;i<3;++i){RECT stat=layoutRect(230+i*326,264,540+i*326,346);rounded(dc,stat,Field,Edge,px(10));}}
         else if(app.page==2||app.page==6){RECT first=layoutRect(194,156,1253,app.page==2?336:290),second=layoutRect(194,app.page==2?347:302,1253,567);rounded(dc,first,Panel,Edge,px(14));rounded(dc,second,Panel,Edge,px(14));}
         else if(app.page==3){RECT table=layoutRect(194,210,1253,651);rounded(dc,table,Panel,Edge,px(14));for(int i=0;i<9;++i){RECT row=layoutRect(204,248+i*43,1242,249+i*43);HBRUSH b=CreateSolidBrush(Edge);FillRect(dc,&row,b);DeleteObject(b);}}
         if(saved)RestoreDC(dc,saved);EndPaint(h,&ps);return 0;}
@@ -1139,8 +1140,8 @@ LRESULT CALLBACK editorProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_HSCROLL:{HWND slider=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(slider);if(!app.loading&&id>=SliderBase&&id<SliderBase+10){int value=static_cast<int>(SendMessageW(slider,TBM_GETPOS,0,0));SetDlgItemInt(app.editor,NumericBase+id-SliderBase,static_cast<UINT>(value),TRUE);readEditor(NumericBase+id-SliderBase);if(LOWORD(w)==TB_ENDTRACK)clearCoalesce();return 0;}break;}
     case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:{HWND c=reinterpret_cast<HWND>(l);int id=GetDlgCtrlID(c);RECT rc{};GetWindowRect(c,&rc);POINT pt{rc.left,rc.top};ScreenToClient(h,&pt);int x=MulDiv(pt.x-app.originX,96,static_cast<int>(app.layoutX)),y=MulDiv(pt.y-app.originY,96,static_cast<int>(app.layoutY));COLORREF bg=Surface;HBRUSH b=app.dark;
         if(x<183){bg=Rail;b=app.rail;}else if(y<100||y>=731){bg=Header;b=app.header;}else if((app.page==0&&x>=744)||(app.page==4&&y>=153&&y<368)||(app.page==2&&((y>=156&&y<336)||(y>=347&&y<567)))||(app.page==6&&((y>=156&&y<290)||(y>=302&&y<567)))||(app.page==3&&y>=210&&y<651)){bg=Panel;b=app.panel;}
-        if(app.page==4&&y>=264&&y<346){bg=Field;b=app.field;}
-        COLORREF text=id==IdState?(app.enabled?RGB(127,230,171):Accent):id==IdHeroKicker?Accent:reinterpret_cast<HFONT>(SendMessageW(c,WM_GETFONT,0,0))==app.smallFont?Muted:Ink;
+        if(app.page==4&&x>=230&&y>=264&&y<346){bg=Field;b=app.field;}
+        COLORREF text=id==IdState?(app.enabled?RGB(127,230,171):Accent):id==IdHeroKicker?Muted:reinterpret_cast<HFONT>(SendMessageW(c,WM_GETFONT,0,0))==app.smallFont?Muted:Ink;
         SetTextColor(reinterpret_cast<HDC>(w),text);SetBkColor(reinterpret_cast<HDC>(w),bg);return reinterpret_cast<LRESULT>(b);}
     case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:
         SetTextColor(reinterpret_cast<HDC>(w),Ink);SetBkColor(reinterpret_cast<HDC>(w),Field);return reinterpret_cast<LRESULT>(app.field);
@@ -1278,6 +1279,32 @@ bool init(HINSTANCE i,bool selfTest){
 int quickFixture(HINSTANCE instance){
     HWND h=CreateWindowExW(0,L"STATIC",L"BOER synthetic permitted fixture",WS_OVERLAPPEDWINDOW|WS_VISIBLE,40,40,850,560,nullptr,nullptr,instance,nullptr);if(!h)return 42;ShowWindow(h,SW_SHOW);SetForegroundWindow(h);MSG m{};while(GetMessageW(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}return 0;
 }
+int layoutSelfTest(const wchar_t* reportFile){
+    wchar_t temp[MAX_PATH]{};GetTempPathW(MAX_PATH,temp);app.config=std::filesystem::path(temp)/(L"boer-layout-"+std::to_wstring(GetCurrentProcessId())+L".ini");
+    if(!init(GetModuleHandleW(nullptr),true))return 120;
+    ShowWindow(app.editor,SW_SHOW);UpdateWindow(app.editor);std::string report="Native Windows layout / preview centering matrix\n";
+    int cases=0,failures=0;auto check=[&](bool ok,const std::string& name){++cases;if(!ok){++failures;if(failures<=30)report+="FAIL "+name+"\n";}};
+    for(int z=1;z<=6;++z)for(int source=-24;source<=24;++source){const int l=source*z-z/2,r=l+z-1;bool ok=previewSampleOffset(l-1,z)==source-1&&previewSampleOffset(l,z)==source&&previewSampleOffset(r,z)==source&&previewSampleOffset(r+1,z)==source+1;double center=(l+r)/2.0;check(ok&&std::abs(center-source*z)<=0.5,"preview zoom "+std::to_string(z)+" source "+std::to_string(source));}
+    const std::array<std::pair<int,int>,7> sizes{{{850,620},{900,650},{950,680},{1000,710},{1024,740},{1200,800},{1400,900}}};
+    std::vector<std::pair<int,int>> actualSizes;
+    RECT original{};GetWindowRect(app.editor,&original);
+    for(auto [width,height]:sizes){SetWindowPos(app.editor,nullptr,original.left,original.top,width,height,SWP_NOZORDER|SWP_NOACTIVATE);RECT client{};GetClientRect(app.editor,&client);std::pair<int,int> actual{client.right,client.bottom};if(std::find(actualSizes.begin(),actualSizes.end(),actual)!=actualSizes.end())continue;actualSizes.push_back(actual);int before=cases;
+        for(int page=0;page<=6;++page)for(int inspector=0;inspector<(page==0?2:1);++inspector){
+            showPage(page);if(page==0)showInspector(inspector);UpdateWindow(app.editor);
+            for(std::size_t i=0;i<app.layoutControls.size();++i){HWND c=app.layoutControls[i];if(!IsWindowVisible(c))continue;int lp=app.layoutPages[i],li=app.layoutInspect[i];if(lp<0&&(page!=0||inspector!=0))continue;if(page==0&&inspector==1&&li<0)continue;
+                const auto&b=app.layoutBounds[i];RECT rc{};GetWindowRect(c,&rc);MapWindowPoints(nullptr,app.editor,reinterpret_cast<POINT*>(&rc),2);
+                int left=app.originX+pxX(b[0]),top=app.originY+pxY(b[1]),right=app.originX+pxX(b[0]+b[2]);wchar_t cls[64]{};GetClassNameW(c,cls,64);bool combo=wcscmp(cls,WC_COMBOBOXW)==0;int bottom=app.originY+pxY(b[1]+b[3]);
+                bool in=rc.left>=0&&rc.top>=0&&rc.right<=client.right+1&&rc.bottom<=client.bottom+1&&rc.right>rc.left&&rc.bottom>rc.top;
+                bool aligned=std::abs(rc.left-left)<=1&&std::abs(rc.top-top)<=1&&std::abs(rc.right-right)<=1&&(combo||std::abs(rc.bottom-bottom)<=1);
+                check(in&&aligned,"window "+std::to_string(actual.first)+"x"+std::to_string(actual.second)+" page "+std::to_string(page)+" inspector "+std::to_string(inspector)+" control "+std::to_string(GetDlgCtrlID(c))+" actual("+std::to_string(rc.left)+","+std::to_string(rc.top)+","+std::to_string(rc.right)+","+std::to_string(rc.bottom)+") expected("+std::to_string(left)+","+std::to_string(top)+","+std::to_string(right)+","+std::to_string(bottom)+")");
+            }
+        }
+        report+="Client "+std::to_string(actual.first)+" x "+std::to_string(actual.second)+": "+std::to_string(cases-before)+" distinct visible-control placement cases\n";
+    }
+    report+="Preview pixel centering: 294 distinct source/zoom tuples\n";
+    report+="TOTAL native placement and centering cases: "+std::to_string(cases)+"; "+std::to_string(cases-failures)+" passed; "+std::to_string(failures)+" failed\n";
+    HANDLE out=CreateFileW(reportFile,GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);if(out==INVALID_HANDLE_VALUE)return 121;DWORD written=0;bool ok=WriteFile(out,report.data(),static_cast<DWORD>(report.size()),&written,nullptr)!=FALSE;CloseHandle(out);DestroyWindow(app.editor);std::error_code ec;std::filesystem::remove(app.config,ec);return !ok||written!=report.size()||failures||actualSizes.size()<3?122:0;
+}
 int selfTest(bool showQuick=false){
     wchar_t temp[MAX_PATH]{};GetTempPathW(MAX_PATH,temp);
     app.config=std::filesystem::path(temp)/(L"boer-crosshair-test-"+std::to_wstring(GetCurrentProcessId())+L".ini");
@@ -1397,6 +1424,7 @@ int selfTest(bool showQuick=false){
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
     int argc=0;LPWSTR*argv=CommandLineToArgvW(GetCommandLineW(),&argc);
+    if(argc>2&&wcscmp(argv[1],L"--layout-test")==0){std::wstring report=argv[2];LocalFree(argv);return layoutSelfTest(report.c_str());}
     bool fixture=argc>1&&wcscmp(argv[1],L"--quick-fixture")==0;
     bool self=argc>1&&wcscmp(argv[1],L"--self-test")==0;
     bool benchmark=argc>1&&wcscmp(argv[1],L"--benchmark")==0;bool evidence=argc>1&&wcscmp(argv[1],L"--self-test-quick-evidence")==0;

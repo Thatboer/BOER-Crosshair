@@ -21,6 +21,9 @@ jobs:
           Write-Host "Native self-test exit code: $($native.ExitCode)"
           if($native.ExitCode -ne 0){throw 'Native self-test failed; exit code above'}
           ctest --test-dir build -C Release --output-on-failure
+          $layout=Start-Process (Resolve-Path 'build/Release/BOER-Crosshair.exe') -ArgumentList '--layout-test layout-report.txt' -Wait -PassThru
+          Get-Content layout-report.txt
+          if($layout.ExitCode -ne 0){throw "Native layout matrix failed: $($layout.ExitCode)"}
       - name: Capture actual BOER window at standard and compact sizes
         shell: pwsh
         run: |
@@ -142,6 +145,7 @@ jobs:
           New-Item -ItemType Directory -Path dist -Force | Out-Null
           Copy-Item 'build/Release/BOER-Crosshair.exe' 'dist/BOER-Crosshair.exe'
           Copy-Item MEASUREMENTS.txt dist/MEASUREMENTS.txt
+          Copy-Item layout-report.txt dist/LAYOUT-TESTS.txt
           $file = Get-Item dist/BOER-Crosshair.exe
           $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  BOER-Crosshair.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
