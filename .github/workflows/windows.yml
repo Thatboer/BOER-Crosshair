@@ -21,9 +21,8 @@ jobs:
           Write-Host "Native self-test exit code: $($native.ExitCode)"
           if($native.ExitCode -ne 0){throw 'Native self-test failed; exit code above'}
           ctest --test-dir build -C Release --output-on-failure
-      - name: Capture the actual BOER editor window (test evidence, optional)
+      - name: Capture actual BOER window at standard and compact sizes
         shell: pwsh
-        continue-on-error: true
         run: |
           $ErrorActionPreference = 'Stop'
           Add-Type -AssemblyName System.Drawing
@@ -33,6 +32,7 @@ jobs:
           public static class EditorEvidence {
             [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
             [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
             [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
           }
@@ -43,11 +43,16 @@ jobs:
             $hwnd=$p.MainWindowHandle
             if($hwnd -eq [IntPtr]::Zero){throw 'No editor window available in CI desktop'}
             New-Item -ItemType Directory -Path screenshots -Force | Out-Null
-            foreach($tab in @(@(370,'discover'),@(131,'browse'),@(371,'saved'),@(130,'design'),@(130,'transform'),@(132,'profiles'),@(133,'keybinds'),@(162,'settings'))){
+            foreach($tab in @(@(370,'discover'),@(131,'browse'),@(371,'saved'),@(130,'design'),@(130,'transform'),@(130,'designer-compact'),@(132,'profiles'),@(133,'keybinds'),@(162,'settings'))){
               [EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]$tab[0],[IntPtr]::Zero) | Out-Null
               if($tab[0] -eq 131){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]400,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]401,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]402,[IntPtr]::Zero) | Out-Null}
               if($tab[1] -eq 'design'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]173,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]378,[IntPtr]::Zero) | Out-Null}
               if($tab[1] -eq 'transform'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]379,[IntPtr]::Zero) | Out-Null}
+              if($tab[1] -eq 'designer-compact'){
+                $original=New-Object EditorEvidence+RECT;[EditorEvidence]::GetWindowRect($hwnd,[ref]$original)|Out-Null
+                [EditorEvidence]::SetWindowPos($hwnd,[IntPtr]::Zero,$original.Left,$original.Top,850,620,0x14)|Out-Null
+                [EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]378,[IntPtr]::Zero)|Out-Null
+              }
               Start-Sleep -Milliseconds 180
               $rect=New-Object EditorEvidence+RECT
               if(![EditorEvidence]::GetWindowRect($hwnd,[ref]$rect)){throw 'Editor bounds unavailable'}
@@ -61,13 +66,14 @@ jobs:
               if($colors.Count -lt 8){$bitmap.Dispose();throw 'Editor capture appears blank'}
               $bitmap.Save((Join-Path (Resolve-Path screenshots) "$($tab[1]).png"),[System.Drawing.Imaging.ImageFormat]::Png)
               $bitmap.Dispose()
+              if($tab[1] -eq 'designer-compact'){[EditorEvidence]::SetWindowPos($hwnd,[IntPtr]::Zero,$original.Left,$original.Top,($original.Right-$original.Left),($original.Bottom-$original.Top),0x14)|Out-Null}
             }
           } finally { if(!$p.HasExited){Stop-Process -Id $p.Id -Force} }
       - uses: actions/upload-artifact@v4
         with:
           name: BOER-Crosshair-interface-evidence
           path: screenshots/*.png
-          if-no-files-found: ignore
+          if-no-files-found: error
       - name: Measure actual Windows paused tray idle
         shell: pwsh
         run: |

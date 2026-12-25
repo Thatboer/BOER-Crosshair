@@ -670,9 +670,29 @@ LRESULT CALLBACK comboSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWO
     if(msg==WM_NCDESTROY)RemoveWindowSubclass(h,comboSubclass,id);
     return DefSubclassProc(h,msg,w,l);
 }
+void drawCheck(HWND h,HDC dc){RECT rc{};GetClientRect(h,&rc);FillRect(dc,&rc,app.panel);bool checked=SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED,enabled=IsWindowEnabled(h)!=FALSE;
+    int k=std::max(11,px(17)),cy=(rc.top+rc.bottom)/2;RECT square{2,cy-k/2,2+k,cy-k/2+k};HBRUSH b=CreateSolidBrush(checked?RGB(111,76,191):Field);HPEN p=CreatePen(PS_SOLID,1,checked||GetFocus()==h?Accent:RGB(93,88,118));auto ob=SelectObject(dc,b),op=SelectObject(dc,p);RoundRect(dc,square.left,square.top,square.right,square.bottom,px(4),px(4));SelectObject(dc,op);SelectObject(dc,ob);DeleteObject(b);DeleteObject(p);
+    if(checked){auto pen=CreatePen(PS_SOLID,std::max(1,px(2)),Ink);auto old=SelectObject(dc,pen);MoveToEx(dc,square.left+k/4,square.top+k/2,nullptr);LineTo(dc,square.left+k/2,square.top+3*k/4);LineTo(dc,square.left+3*k/4,square.top+k/4);SelectObject(dc,old);DeleteObject(pen);}
+    rc.left=square.right+px(8);auto old=SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0)));SetBkMode(dc,TRANSPARENT);SetTextColor(dc,enabled?Ink:Muted);auto title=textOf(h,100);DrawTextW(dc,title.c_str(),-1,&rc,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);if(old)SelectObject(dc,old);if(GetFocus()==h)DrawFocusRect(dc,&rc);
+}
+LRESULT CALLBACK checkSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
+    if(msg==WM_PAINT){PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);drawCheck(h,dc);EndPaint(h,&ps);return 0;}
+    if(msg==WM_PRINTCLIENT){drawCheck(h,reinterpret_cast<HDC>(w));return 0;}
+    if(msg==WM_ERASEBKGND)return 1;
+    if(msg==BM_SETCHECK||msg==WM_LBUTTONDOWN||msg==WM_LBUTTONUP||msg==WM_KEYUP||msg==WM_SETFOCUS||msg==WM_KILLFOCUS){auto r=DefSubclassProc(h,msg,w,l);InvalidateRect(h,nullptr,FALSE);return r;}
+    if(msg==WM_NCDESTROY)RemoveWindowSubclass(h,checkSubclass,id);return DefSubclassProc(h,msg,w,l);
+}
+void drawStepper(HWND h,HDC dc){RECT r{};GetClientRect(h,&r);FillRect(dc,&r,app.field);HBRUSH edge=CreateSolidBrush(Edge);FrameRect(dc,&r,edge);int mid=r.bottom/2;RECT divider{r.left+1,mid,r.right-1,mid+1};FillRect(dc,&divider,edge);DeleteObject(edge);auto p=CreatePen(PS_SOLID,std::max(1,px(1)),Ink);auto old=SelectObject(dc,p);int x=(r.left+r.right)/2,k=std::max(2,px(3));for(int i=0;i<2;++i){int y=i?mid+(r.bottom-mid)/2:mid/2;int d=i?1:-1;MoveToEx(dc,x-k,y-d,nullptr);LineTo(dc,x,y+d*k/2);LineTo(dc,x+k,y-d);}SelectObject(dc,old);DeleteObject(p);}
+LRESULT CALLBACK stepperSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
+    if(msg==WM_PAINT){PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);drawStepper(h,dc);EndPaint(h,&ps);return 0;}
+    if(msg==WM_PRINTCLIENT){drawStepper(h,reinterpret_cast<HDC>(w));return 0;}
+    if(msg==WM_ERASEBKGND)return 1;
+    if(msg==WM_LBUTTONDOWN||msg==WM_LBUTTONUP||msg==WM_ENABLE){auto result=DefSubclassProc(h,msg,w,l);InvalidateRect(h,nullptr,FALSE);return result;}
+    if(msg==WM_NCDESTROY)RemoveWindowSubclass(h,stepperSubclass,id);return DefSubclassProc(h,msg,w,l);
+}
 HWND make(const wchar_t*className,const wchar_t*text,DWORD style,int x,int y,int w,int h,int id=0,DWORD ex=0,HFONT font=nullptr){
     HWND c=CreateWindowExW(ex,className,text,WS_CHILD|WS_VISIBLE|style,app.originX+px(x),app.originY+px(y),px(w),px(h),app.editor,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),app.instance,nullptr);
-    if(c){if(wcscmp(className,L"EDIT")==0)SetWindowSubclass(c,borderSubclass,3,0);if(wcscmp(className,HOTKEY_CLASSW)==0){SetWindowSubclass(c,borderSubclass,3,0);SetWindowSubclass(c,hotkeySubclass,4,0);}if(wcscmp(className,WC_COMBOBOXW)==0){SetWindowSubclass(c,borderSubclass,3,0);SetWindowSubclass(c,comboSubclass,5,0);}if(wcscmp(className,L"BUTTON")==0){if((style&BS_TYPEMASK)==BS_AUTOCHECKBOX)SetWindowTheme(c,L"",L"");if((style&BS_TYPEMASK)==BS_OWNERDRAW)SetWindowSubclass(c,hoverSubclass,1,0);}SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(font?font:app.font),TRUE);app.layoutControls.push_back(c);app.layoutBounds.push_back({x,y,w,h});app.layoutFonts.push_back(font==app.heading?1:font==app.smallFont?2:0);app.layoutPages.push_back(app.buildingPage);app.layoutInspect.push_back(app.buildingInspector);}return c;
+    if(c){if(wcscmp(className,UPDOWN_CLASSW)==0)SetWindowSubclass(c,stepperSubclass,7,0);if(wcscmp(className,L"EDIT")==0)SetWindowSubclass(c,borderSubclass,3,0);if(wcscmp(className,HOTKEY_CLASSW)==0){SetWindowSubclass(c,borderSubclass,3,0);SetWindowSubclass(c,hotkeySubclass,4,0);}if(wcscmp(className,WC_COMBOBOXW)==0){SetWindowSubclass(c,borderSubclass,3,0);SetWindowSubclass(c,comboSubclass,5,0);}if(wcscmp(className,L"BUTTON")==0){if((style&BS_TYPEMASK)==BS_AUTOCHECKBOX){SetWindowTheme(c,L"",L"");SetWindowSubclass(c,checkSubclass,6,0);}if((style&BS_TYPEMASK)==BS_OWNERDRAW)SetWindowSubclass(c,hoverSubclass,1,0);}SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(font?font:app.font),TRUE);app.layoutControls.push_back(c);app.layoutBounds.push_back({x,y,w,h});app.layoutFonts.push_back(font==app.heading?1:font==app.smallFont?2:0);app.layoutPages.push_back(app.buildingPage);app.layoutInspect.push_back(app.buildingInspector);}return c;
 }
 void label(const wchar_t*t,int x,int y,int w,int h=20,HFONT f=nullptr){make(L"STATIC",t,SS_LEFT|SS_NOPREFIX,x,y,w,h,0,0,f);}
 void button(const wchar_t*t,int x,int y,int w,int h,int id){make(L"BUTTON",t,WS_TABSTOP|BS_OWNERDRAW,x,y,w,h,id);}
@@ -786,16 +806,16 @@ void addControls(){
     label(L"Designer",202,111,280,39,app.heading);
     button(L"Undo",486,114,116,34,IdUndo);button(L"Redo",612,114,120,34,IdRedo);
     label(L"LIVE CANVAS  /  SELECT & POSITION",204,153,520,22,app.smallFont);
-    app.preview=make(L"BoerPreview",L"",WS_TABSTOP,202,181,530,364,0);
-    combo(IdBg,202,559,156);for(auto t:{L"Dark grid",L"Light",L"Neutral gray"})SendMessageW(control(IdBg),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
+    app.preview=make(L"BoerPreview",L"",WS_TABSTOP,202,181,530,342,0);
+    combo(IdBg,202,537,156);for(auto t:{L"Dark grid",L"Light",L"Neutral gray"})SendMessageW(control(IdBg),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
     SendMessageW(control(IdBg),CB_SETCURSEL,app.background,0);
-    combo(IdZoom,368,559,125);for(auto t:{L"Actual 1×",L"Zoom 2×",L"Zoom 3×",L"Zoom 4×",L"Zoom 5×",L"Zoom 6×"})SendMessageW(control(IdZoom),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));SendMessageW(control(IdZoom),CB_SETCURSEL,app.zoom-1,0);
-    button(L"Guides on",503,557,110,31,IdGuides);button(L"Save design",623,557,109,31,IdSaveDesign);
-    make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,204,595,526,22,IdCanvasHint,0,app.smallFont);
-    label(L"LAYERS",204,626,530,20,app.smallFont);
+    combo(IdZoom,368,537,125);for(auto t:{L"Actual 1×",L"Zoom 2×",L"Zoom 3×",L"Zoom 4×",L"Zoom 5×",L"Zoom 6×"})SendMessageW(control(IdZoom),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));SendMessageW(control(IdZoom),CB_SETCURSEL,app.zoom-1,0);
+    button(L"Guides on",503,535,110,31,IdGuides);button(L"Save design",623,535,109,31,IdSaveDesign);
+    make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,204,577,526,22,IdCanvasHint,0,app.smallFont);
+    label(L"LAYERS",204,607,530,20,app.smallFont);
     app.buildingPage=-1;combo(IdLayer,202,650,250);ShowWindow(control(IdLayer),SW_HIDE);app.buildingPage=0;
-    button(L"Layer 1 · Base",202,648,257,35,IdLayerBaseCard);button(L"Layer 2 · Empty",469,648,263,35,IdLayerExtraCard);
-    button(L"+ Add layer",202,691,126,30,IdLayerAdd);button(L"Duplicate",338,691,126,30,IdLayerCopy);button(L"Remove",474,691,126,30,IdLayerRemove);button(L"Center",610,691,122,30,IdCanvasCenter);
+    button(L"Layer 1 · Base",202,631,257,47,IdLayerBaseCard);button(L"Layer 2 · Empty",469,631,263,47,IdLayerExtraCard);
+    button(L"+ Add layer",202,684,126,30,IdLayerAdd);button(L"Duplicate",338,684,126,30,IdLayerCopy);button(L"Remove",474,684,126,30,IdLayerRemove);button(L"Center",610,684,122,30,IdCanvasCenter);
     label(L"Layer inspector",762,120,490,40,app.heading);
     button(L"Geometry",762,162,232,37,IdInspectShape);button(L"Transform",1004,162,232,37,IdInspectTransform);
     app.buildingInspector=0;
@@ -922,10 +942,18 @@ LRESULT drawCombo(const DRAWITEMSTRUCT&d){
     if(d.itemID!=static_cast<UINT>(-1)){int n=static_cast<int>(SendMessageW(d.hwndItem,CB_GETLBTEXTLEN,d.itemID,0));if(n>=0&&n<4096){std::wstring t(static_cast<std::size_t>(n)+1,L'\0');SendMessageW(d.hwndItem,CB_GETLBTEXT,d.itemID,reinterpret_cast<LPARAM>(t.data()));SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,Ink);r.left+=5;DrawTextW(d.hDC,t.c_str(),-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);}}
     if(d.itemState&ODS_FOCUS)DrawFocusRect(d.hDC,&r);return TRUE;
 }
+void drawLayerCard(const DRAWITEMSTRUCT&d,int index){
+    RECT r=d.rcItem;FillRect(d.hDC,&r,app.dark);bool exists=index==0||extraEditing().has_value(),active=exists&&app.selectedLayer==index,hover=app.hovered==d.hwndItem;
+    COLORREF background=active?RGB(54,42,85):hover?RGB(40,39,55):Panel;rounded(d.hDC,r,background,active?Accent:Edge,px(10));
+    int side=std::max(12,static_cast<int>(r.bottom-r.top-px(10)));RECT icon{r.left+px(7),r.top+px(5),r.left+px(7)+side,r.top+px(5)+side};rounded(d.hDC,icon,RGB(24,24,35),Edge,px(6));
+    if(exists){Reticle layer=index==0?baseEditing():*extraEditing();layer.offsetX=layer.offsetY=0;const int dim=96;auto pixels=render(layer,dim,dim);for(auto&p:pixels)p=blend(p,0x181823);BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=dim;bi.bmiHeader.biHeight=-dim;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;SetStretchBltMode(d.hDC,COLORONCOLOR);StretchDIBits(d.hDC,icon.left+2,icon.top+2,side-4,side-4,0,0,dim,dim,pixels.data(),&bi,DIB_RGB_COLORS,SRCCOPY);}
+    RECT title=r;title.left=icon.right+px(10);title.right-=px(8);title.top+=px(4);title.bottom=(r.top+r.bottom)/2+px(2);SetTextColor(d.hDC,exists?Ink:Muted);SetBkMode(d.hDC,TRANSPARENT);DrawTextW(d.hDC,index==0?L"Layer 1 · Base":exists?L"Layer 2 · Overlay":L"Layer 2 · Empty",-1,&title,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);RECT meta=title;meta.top=title.bottom;meta.bottom=r.bottom-px(3);auto old=SelectObject(d.hDC,app.smallFont);SetTextColor(d.hDC,active?Accent:Muted);std::wstring description=exists?(active?L"Selected  •  ":L"Edit layer  •  ")+std::to_wstring((index==0?baseEditing():*extraEditing()).opacity)+L"%":L"Add a visual layer";DrawTextW(d.hDC,description.c_str(),-1,&meta,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(d.hDC,old);
+}
 LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
     int state=SaveDC(d.hDC);auto font=reinterpret_cast<HFONT>(SendMessageW(d.hwndItem,WM_GETFONT,0,0));if(font)SelectObject(d.hDC,font);
     const int id=static_cast<int>(d.CtlID);RECT r=d.rcItem;
-    if(id>=IdPresetBase&&id<IdPresetBase+12){
+    if(id==IdLayerBaseCard||id==IdLayerExtraCard){drawLayerCard(d,id==IdLayerBaseCard?0:1);}
+    else if(id>=IdPresetBase&&id<IdPresetBase+12){
         int i=app.browseMap[id-IdPresetBase];if(i>=0&&i<static_cast<int>(gallery().size())){auto p=gallery()[i];drawDesignCard(d,p.name,p.style,{},sameStyle(baseEditing(),p.style)&&!extraEditing());}
     }else if(id>=IdSavedCardBase&&id<IdSavedCardBase+12){
         int i=app.savedMap[id-IdSavedCardBase];if(i>=0&&i<static_cast<int>(app.saved.size())){const auto&p=app.saved[i];drawDesignCard(d,p.name,p.style,p.extra,app.savedSelected==i);}
@@ -949,7 +977,6 @@ LRESULT drawEditorButton(const DRAWITEMSTRUCT&d){
         auto title=textOf(d.hwndItem,100);r.left+=px(10);r.right-=px(10);
         if(page>=0){drawNavIcon(d.hDC,page,r,active);r.left+=px(26);}
         if(id==IdEnable){COLORREF status=app.enabled?RGB(121,231,166):Accent;HBRUSH b=CreateSolidBrush(status);auto ob=SelectObject(d.hDC,b),op=SelectObject(d.hDC,GetStockObject(NULL_PEN));int cy=(r.top+r.bottom)/2,k=px(5);Ellipse(d.hDC,r.left+px(8),cy-k,r.left+px(8)+2*k,cy+k);SelectObject(d.hDC,ob);SelectObject(d.hDC,op);DeleteObject(b);r.left+=px(25);}
-        if(id==IdLayerBaseCard||id==IdLayerExtraCard){auto c=id==IdLayerBaseCard?baseEditing().color:extraEditing()?extraEditing()->color:0x49485b;RECT chip{r.left+px(3),r.top+px(8),r.left+px(23),r.bottom-px(8)};rounded(d.hDC,chip,rgb24(c),Edge,px(6));r.left+=px(25);}
         if(id==IdColorChoose||id==IdOutlineChoose){auto c=id==IdColorChoose?editing().color:editing().outlineColor;RECT chip{r.left+2,r.top+px(7),r.left+px(21),r.bottom-px(7)};rounded(d.hDC,chip,rgb24(c),Edge,px(5));r.left+=px(22);}
         DrawTextW(d.hDC,title.c_str(),-1,&r,(page>=0||id==IdEnable?DT_LEFT:DT_CENTER)|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
     }
