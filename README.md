@@ -1,5 +1,7 @@
 # BOER Crosshair
 
+[Official BOER Crosshair website, live designer, gallery and download guide](https://thatboer.github.io/BOER-Crosshair/)
+
 **A compact native Windows reticle designer for applications and game modes that permit external crosshairs.**
 
 An original BOER Studio project by Jesse Bohmer. This is a newly released project, first released in December 2026; it is not an established security-reviewed product. No Electron, web server, background model, GPU inference, screen recording, game-memory access, DLL injection, drivers, automation, or anti-cheat bypass. The preview is yours to customize independently of any game.
