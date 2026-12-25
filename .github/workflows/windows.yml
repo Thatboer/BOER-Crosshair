@@ -34,6 +34,8 @@ jobs:
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
             [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+            [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd,int id);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern bool SetWindowText(IntPtr hwnd,string text);
             [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
           }
           '@
@@ -43,9 +45,10 @@ jobs:
             $hwnd=$p.MainWindowHandle
             if($hwnd -eq [IntPtr]::Zero){throw 'No editor window available in CI desktop'}
             New-Item -ItemType Directory -Path screenshots -Force | Out-Null
-            foreach($tab in @(@(370,'discover'),@(131,'browse'),@(371,'saved'),@(130,'design'),@(130,'transform'),@(130,'designer-compact'),@(130,'designer-wide'),@(132,'profiles'),@(133,'keybinds'),@(162,'settings'))){
+            foreach($tab in @(@(370,'discover'),@(371,'saved-empty'),@(131,'browse'),@(131,'browse-empty'),@(371,'saved'),@(370,'discover-filled'),@(130,'design'),@(130,'transform'),@(130,'designer-compact'),@(130,'designer-wide'),@(132,'profiles'),@(133,'keybinds'),@(162,'settings'))){
               [EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]$tab[0],[IntPtr]::Zero) | Out-Null
-              if($tab[0] -eq 131){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]400,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]401,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]402,[IntPtr]::Zero) | Out-Null}
+              if($tab[1] -eq 'browse'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]400,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]401,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]402,[IntPtr]::Zero) | Out-Null}
+              if($tab[1] -eq 'browse-empty'){[EditorEvidence]::SetWindowText([EditorEvidence]::GetDlgItem($hwnd,163),'zz-no-matching-preset')|Out-Null}
               if($tab[1] -eq 'design'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]173,[IntPtr]::Zero) | Out-Null;[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]378,[IntPtr]::Zero) | Out-Null}
               if($tab[1] -eq 'transform'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]379,[IntPtr]::Zero) | Out-Null}
               if($tab[1] -eq 'designer-compact' -or $tab[1] -eq 'designer-wide'){
@@ -67,6 +70,7 @@ jobs:
               if($colors.Count -lt 8){$bitmap.Dispose();throw 'Editor capture appears blank'}
               $bitmap.Save((Join-Path (Resolve-Path screenshots) "$($tab[1]).png"),[System.Drawing.Imaging.ImageFormat]::Png)
               $bitmap.Dispose()
+              if($tab[1] -eq 'browse-empty'){[EditorEvidence]::SendMessage($hwnd,0x111,[IntPtr]531,[IntPtr]::Zero)|Out-Null}
               if($tab[1] -eq 'designer-compact' -or $tab[1] -eq 'designer-wide'){[EditorEvidence]::SetWindowPos($hwnd,[IntPtr]::Zero,$original.Left,$original.Top,($original.Right-$original.Left),($original.Bottom-$original.Top),0x14)|Out-Null}
             }
           } finally { if(!$p.HasExited){Stop-Process -Id $p.Id -Force} }
