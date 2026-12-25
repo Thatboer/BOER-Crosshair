@@ -21,6 +21,8 @@ jobs:
           Write-Host "Native self-test exit code: $($native.ExitCode)"
           if($native.ExitCode -ne 0){throw 'Native self-test failed; exit code above'}
           ctest --test-dir build -C Release --output-on-failure
+          & (Resolve-Path 'build/Release/regression_matrix.exe') | Tee-Object -FilePath MATRIX-TESTS.txt
+          if($LASTEXITCODE -ne 0){throw 'Independent regression matrix failed'}
           $layout=Start-Process (Resolve-Path 'build/Release/BOER-Crosshair.exe') -ArgumentList '--layout-test layout-report.txt' -Wait -PassThru
           Get-Content layout-report.txt
           if($layout.ExitCode -ne 0){throw "Native layout matrix failed: $($layout.ExitCode)"}
@@ -146,6 +148,7 @@ jobs:
           Copy-Item 'build/Release/BOER-Crosshair.exe' 'dist/BOER-Crosshair.exe'
           Copy-Item MEASUREMENTS.txt dist/MEASUREMENTS.txt
           Copy-Item layout-report.txt dist/LAYOUT-TESTS.txt
+          Copy-Item MATRIX-TESTS.txt dist/MATRIX-TESTS.txt
           $file = Get-Item dist/BOER-Crosshair.exe
           $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  BOER-Crosshair.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
@@ -182,7 +185,7 @@ jobs:
           $actual = (Get-FileHash $source -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($expected -ne $actual) { throw 'CI artifact checksum mismatch' }
           $notes = @(
-            'v0.7 native studio preview with searchable local gallery and two independently editable layers. This does not replace the v0.2 release under signing review. Standalone Windows x64 application. Download only BOER-Crosshair.exe; no extraction or installation required.',
+            'v0.8 native studio preview with searchable local gallery and two independently editable layers. This does not replace the v0.2 release under signing review. Standalone Windows x64 application. Download only BOER-Crosshair.exe; no extraction or installation required.',
             '',
             'Unsigned development build. Smart App Control may block unsigned executables. Do not disable security features; use a future trusted-signed release when available.',
             '',
@@ -192,12 +195,15 @@ jobs:
             '',
             'Automated Windows tests passed (renderer, profile validation, native controls, design slider, tabs, inline preset gallery, slot selection, local search/save/favorites, dual-layer compositing and persistence, native resize and inspector tabs, direct layer drag/nudge and undo/redo, sorted local gallery, keyboard navigation, precise position validation and undo, context corner actions, permitted-window quick editor with real hotkey and size/color/opacity checks, synthetic layered-window placement and clipping).',
             '',
+            'Distinct matrix results (not repeated runs):'
+          ) + (Get-Content verified/MATRIX-TESTS.txt) + (Get-Content verified/LAYOUT-TESTS.txt) + @(
+            '',
             'Idle measurement:'
           ) + (Get-Content verified/MEASUREMENTS.txt)
           $notes | Set-Content -Encoding utf8 release-notes.md
           gh release view $tag --repo $repo --json tagName 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag $source --repo $repo --target $env:GITHUB_SHA --title "BOER Crosshair v0.7 | Development preview $env:GITHUB_RUN_NUMBER" --notes-file release-notes.md --prerelease --latest=false
+            gh release create $tag $source --repo $repo --target $env:GITHUB_SHA --title "BOER Crosshair v0.8 | Development preview $env:GITHUB_RUN_NUMBER" --notes-file release-notes.md --prerelease --latest=false
             if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           }
           $info = gh release view $tag --repo $repo --json assets,url,tagName | ConvertFrom-Json

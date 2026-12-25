@@ -24,7 +24,7 @@
 using namespace boer;
 namespace {
 constexpr UINT RefreshMsg=WM_APP+1, TrayMsg=WM_APP+2;
-constexpr const wchar_t* EditorTitle=L"BOER Crosshair 0.7.0 — BOER Studio";
+constexpr const wchar_t* EditorTitle=L"BOER Crosshair 0.8.0 — BOER Studio";
 constexpr int IdGame=100,IdWeapon=101,IdAdd=102,IdRemove=103,IdEnable=104,IdSave=105,
     IdReset=106,IdExport=107,IdImport=108,IdColorChoose=109,IdOutlineChoose=110,
     IdApplyKeys=111,IdBg=112,IdZoom=113,IdStatus=114,IdQuit=115,IdRename=116,IdDuplicate=117,IdGallery=118,IdProfileExport=119,IdProfileImport=120,IdOnboarding=121,IdPath=122,IdState=123,IdTabDesign=130,IdTabGallery=131,IdTabProfiles=132,IdTabKeys=133,IdSlotBase=140,IdPresetBase=150,IdDiscover=370,IdSaved=371,IdBrowsePrev=372,IdBrowseNext=373,IdSettingsLayer=374,IdSizeValue=375,IdXValue=376,IdYValue=377,IdInspectShape=378,IdInspectTransform=379,IdHeroTitle=380,IdHeroSub=381,IdHeroKicker=382,IdHeroCount=383,IdCanvasZoom=384,IdLayerBaseCard=385,IdLayerExtraCard=386,IdUndo=387,IdRedo=388,IdCanvasHint=389,IdGuides=390,IdCanvasCenter=391,IdBrowseSort=392,IdSavedSort=393,IdBrowseEmpty=394,IdSavedEmpty=395,IdDisplayInfo=396,IdBrandSubtitle=397,IdStatOriginal=398,IdStatSaved=399,IdStatFavorite=530,IdBrowseClear=531,IdSavedClear=532,IdSavedBrowseCTA=533,IdSavedCreateCTA=534,IdActiveDesign=535,IdBrowseEdit=536,IdSavedEdit=537,IdPreciseX=538,IdPreciseY=539,IdApplyPosition=540,IdSettings=162,IdSearch=163,IdCategory=164,IdSavedSearch=165,IdSavedCategory=166,IdSavedPrev=167,IdSavedNext=168,IdSavedCount=169,IdBrowseCount=170,IdSaveDesign=171,IdLayer=172,IdLayerAdd=173,IdLayerRemove=174,IdLayerCopy=175,IdCenter=176,IdSizeDown=177,IdSizeUp=178,IdPosLeft=179,IdPosRight=180,IdPosUp=181,IdPosDown=182,IdSavedDelete=183,IdSavedRename=184,IdDiscoverCount=185,IdDiscoverBrowse=186,IdDiscoverDesign=187,IdDiscoverSaved=188,IdDiscoverRandom=189;
@@ -589,7 +589,7 @@ RECT layoutRect(int x1,int y1,int x2,int y2){return RECT{pxX(x1),pxY(y1),pxX(x2)
 void refreshFonts(){
     HFONT oldFont=app.font,oldHead=app.heading,oldSmall=app.smallFont;
     auto font=[](int size,int weight,int minimum){return CreateFontW(-std::max(minimum,px(size)),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");};
-    app.font=font(16,FW_NORMAL,12);app.heading=font(32,FW_SEMIBOLD,20);app.smallFont=font(13,FW_SEMIBOLD,10);
+    app.font=font(16,FW_NORMAL,12);app.heading=font(32,FW_SEMIBOLD,20);app.smallFont=font(14,FW_NORMAL,11);
     for(std::size_t i=0;i<app.layoutControls.size();++i){
         HFONT f=app.layoutFonts[i]==1?app.heading:app.layoutFonts[i]==2?app.smallFont:app.font;
         SendMessageW(app.layoutControls[i],WM_SETFONT,reinterpret_cast<WPARAM>(f),TRUE);
@@ -659,7 +659,7 @@ std::wstring shortcutText(WORD key){
 void drawHotkey(HWND h,HDC dc){
     RECT rc{};GetClientRect(h,&rc);FillRect(dc,&rc,app.field);auto font=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));auto old=font?SelectObject(dc,font):nullptr;
     SetBkMode(dc,TRANSPARENT);SetTextColor(dc,IsWindowEnabled(h)?Ink:Muted);auto text=shortcutText(static_cast<WORD>(SendMessageW(h,HKM_GETHOTKEY,0,0)));
-    rc.left+=px(10);rc.right-=px(8);DrawTextW(dc,text.c_str(),-1,&rc,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);if(old)SelectObject(dc,old);
+    rc.left+=px(10);rc.right-=px(10);DrawTextW(dc,text.c_str(),-1,&rc,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);if(old)SelectObject(dc,old);
 }
 LRESULT CALLBACK hotkeySubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
     if(msg==WM_PAINT){PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);drawHotkey(h,dc);EndPaint(h,&ps);return 0;}
@@ -800,17 +800,17 @@ void searchBox(int id,int x,int y,int w,const wchar_t*hint){
 void addControls(){
     app.loading=true;
     // The brand lockup is drawn as one aligned vector/text group in the editor paint path.
-    label(L"LIBRARY",26,107,145,20,app.smallFont);
+    label(L"Library",26,107,145,20,app.smallFont);
     button(L"Discover",18,135,153,43,IdDiscover);button(L"Browse",18,184,153,43,IdTabGallery);button(L"Saved designs",18,233,153,43,IdSaved);
-    label(L"WORKSPACE",26,305,145,21,app.smallFont);
+    label(L"Workspace",26,305,145,21,app.smallFont);
     button(L"Designer",18,334,153,43,IdTabDesign);button(L"App profiles",18,383,153,43,IdTabProfiles);button(L"Keybinds",18,432,153,43,IdTabKeys);
-    label(L"SYSTEM",26,503,145,21,app.smallFont);
+    label(L"System",26,503,145,21,app.smallFont);
     button(L"Settings",18,532,153,43,IdSettings);button(L"Quick start",18,581,153,43,IdOnboarding);
     button(L"Current reticle · Edit",18,636,153,60,IdActiveDesign);
-    label(L"v0.7 PREVIEW",26,706,145,23,app.smallFont);
-    label(L"APPLICATION",202,18,330,20,app.smallFont);
+    label(L"v0.8 PREVIEW",26,706,145,23,app.smallFont);
+    label(L"Application",202,18,330,20,app.smallFont);
     combo(IdGame,202,42,330);make(L"STATIC",L"",SS_PATHELLIPSIS,202,76,330,18,IdPath,0,app.smallFont);
-    label(L"WEAPON SLOT",552,18,370,20,app.smallFont);
+    label(L"Weapon slot",552,18,370,20,app.smallFont);
     combo(IdWeapon,552,42,370);for(auto t:Weapons)SendMessageW(control(IdWeapon),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));ShowWindow(control(IdWeapon),SW_HIDE);
     for(int i=0;i<WeaponCount;++i)button(Weapons[i],552+i*94,42,89,32,IdSlotBase+i);
     make(L"STATIC",L"PAUSED • preview only",SS_LEFT,948,18,300,20,IdState,0,app.smallFont);
@@ -818,14 +818,14 @@ void addControls(){
     app.buildingPage=0;
     label(L"Designer",202,111,280,39,app.heading);
     button(L"Undo",486,114,116,34,IdUndo);button(L"Redo",612,114,120,34,IdRedo);
-    label(L"LIVE CANVAS  /  SELECT & POSITION",204,153,520,22,app.smallFont);
+    label(L"Live canvas · Select and position",204,153,520,22,app.smallFont);
     app.preview=make(L"BoerPreview",L"",WS_TABSTOP,202,181,530,342,0);
     combo(IdBg,202,537,156);for(auto t:{L"Dark grid",L"Light",L"Neutral gray"})SendMessageW(control(IdBg),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));
     SendMessageW(control(IdBg),CB_SETCURSEL,app.background,0);
     combo(IdZoom,368,537,125);for(auto t:{L"Actual 1×",L"Zoom 2×",L"Zoom 3×",L"Zoom 4×",L"Zoom 5×",L"Zoom 6×"})SendMessageW(control(IdZoom),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(t));SendMessageW(control(IdZoom),CB_SETCURSEL,app.zoom-1,0);
     button(L"Guides on",503,537,110,28,IdGuides);button(L"Save design",623,537,109,28,IdSaveDesign);
     make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,204,577,526,22,IdCanvasHint,0,app.smallFont);
-    label(L"LAYERS",204,607,530,20,app.smallFont);
+    label(L"Layers",204,607,530,20,app.smallFont);
     app.buildingPage=-1;combo(IdLayer,202,650,250);ShowWindow(control(IdLayer),SW_HIDE);app.buildingPage=0;
     button(L"Layer 1 · Base",202,631,257,47,IdLayerBaseCard);button(L"Layer 2 · Empty",469,631,263,47,IdLayerExtraCard);
     button(L"Add layer",202,684,126,30,IdLayerAdd);button(L"Duplicate",338,684,126,30,IdLayerCopy);button(L"Remove",474,684,126,30,IdLayerRemove);button(L"Center",610,684,122,30,IdCanvasCenter);
@@ -833,9 +833,9 @@ void addControls(){
     button(L"Geometry",762,162,232,37,IdInspectShape);button(L"Transform",1004,162,232,37,IdInspectTransform);
     app.buildingInspector=0;
     for(int i=0;i<6;++i)numeric(i,762,214+i*35);
-    label(L"COMPONENTS",764,432,470,20,app.smallFont);
+    label(L"Components",764,432,470,20,app.smallFont);
     for(int i=0;i<6;++i)make(L"BUTTON",Flags[i],WS_TABSTOP|BS_AUTOCHECKBOX,764+(i%3)*157,460+(i/3)*31,153,27,FlagBase+i);
-    label(L"COLOR",764,530,470,20,app.smallFont);
+    label(L"Color",764,530,470,20,app.smallFont);
     label(L"Fill",764,561,70);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,820,557,106,31,ColorID,WS_EX_CLIENTEDGE);
     button(L"Choose",936,557,105,31,IdColorChoose);
     label(L"Outline",764,602,75);make(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL|ES_CENTER,840,598,100,31,OutlineColorID,WS_EX_CLIENTEDGE);
@@ -859,34 +859,34 @@ void addControls(){
     app.buildingPage=2;
     label(L"Application profiles",202,111,1040,39,app.heading);
     label(L"Choose an exact executable only if its publisher and mode permit overlays.",204,164,1020,28);
-    button(L"Add permitted application",202,216,350,52,IdAdd);button(L"Remove selected profile",566,216,350,52,IdRemove);
-    button(L"Rename selected profile",202,282,350,45,IdRename);button(L"Duplicate to approved app",566,282,350,45,IdDuplicate);
-    label(L"IMPORT AND EXPORT",204,359,1010,24,app.smallFont);
+    button(L"Add permitted application",202,216,510,52,IdAdd);button(L"Remove selected profile",735,216,509,52,IdRemove);
+    button(L"Rename selected profile",202,282,510,45,IdRename);button(L"Duplicate to approved app",735,282,509,45,IdDuplicate);
+    label(L"Import and export",204,359,1010,24,app.smallFont);
     label(L"Transfer your designs without sharing executable paths or overlay permissions.",204,396,1010,30);
-    button(L"Export selected slot",202,438,350,45,IdExport);button(L"Import selected slot",566,438,350,45,IdImport);
-    button(L"Export all four slots",202,497,350,45,IdProfileExport);button(L"Import all four slots",566,497,350,45,IdProfileImport);
+    button(L"Export selected slot",202,438,510,45,IdExport);button(L"Import selected slot",735,438,509,45,IdImport);
+    button(L"Export all four slots",202,497,510,45,IdProfileExport);button(L"Import all four slots",735,497,509,45,IdProfileImport);
     label(L"Fortnite and Call of Duty paths are excluded. The designer is always available.",204,590,1010,40,app.smallFont);
     app.buildingPage=3;
     label(L"Keybinds",202,111,1040,39,app.heading);
     label(L"Choose a key combination, then Apply. Conflicts restore the last working set.",204,163,1030,30);
-    label(L"ACTION",204,220,300,28,app.smallFont);label(L"KEYBOARD SHORTCUT",615,220,300,28,app.smallFont);
+    label(L"Action",204,220,500,28,app.smallFont);label(L"Keyboard shortcut",735,220,509,28,app.smallFont);
     for(int i=0;i<KeyCount;++i){
-        int y=255+i*43;label(HotkeyLabels[i],204,y+6,390);
-        make(HOTKEY_CLASSW,L"",WS_TABSTOP,615,y,330,32,HotkeyBase+i,WS_EX_CLIENTEDGE);
+        int y=255+i*43;label(HotkeyLabels[i],204,y+6,500);
+        make(HOTKEY_CLASSW,L"",WS_TABSTOP,735,y,509,32,HotkeyBase+i,WS_EX_CLIENTEDGE);
         SendMessageW(control(HotkeyBase+i),HKM_SETHOTKEY,app.keys[i],0);
         SendMessageW(control(HotkeyBase+i),HKM_SETRULES,HKCOMB_NONE,MAKELPARAM(HOTKEYF_CONTROL|HOTKEYF_SHIFT,0));
     }
     button(L"Apply shortcuts",202,663,240,39,IdApplyKeys);label(L"Ctrl+E quick editor works only in an approved foreground app.",460,673,720,25,app.smallFont);
     app.buildingPage=4;
     label(L"Discover",202,111,1040,39,app.heading);
-    make(L"STATIC",L"LOCAL WORKSPACE",SS_LEFT|SS_NOPREFIX,230,164,975,24,IdHeroKicker,0,app.smallFont);
+    make(L"STATIC",L"Local workspace",SS_LEFT|SS_NOPREFIX,230,164,975,24,IdHeroKicker,0,app.smallFont);
     make(L"STATIC",L"Your design library",SS_LEFT|SS_NOPREFIX,230,197,975,42,IdHeroTitle,0,app.heading);
     make(L"STATIC",L"Choose an original preset or edit your own reticle. Designs are saved on this PC.",SS_LEFT|SS_NOPREFIX,230,240,975,22,IdHeroSub);
-    make(L"STATIC",L"24",SS_LEFT,244,274,266,35,IdStatOriginal,0,app.heading);label(L"ORIGINAL PRESETS",244,314,266,21,app.smallFont);
-    make(L"STATIC",L"0",SS_LEFT,570,274,266,35,IdStatSaved,0,app.heading);label(L"SAVED LOCALLY",570,314,266,21,app.smallFont);
-    make(L"STATIC",L"0",SS_LEFT,896,274,266,35,IdStatFavorite,0,app.heading);label(L"FAVORITES",896,314,266,21,app.smallFont);
+    make(L"STATIC",L"24",SS_LEFT,244,274,266,35,IdStatOriginal,0,app.heading);label(L"Original presets",244,314,266,21,app.smallFont);
+    make(L"STATIC",L"0",SS_LEFT,570,274,266,35,IdStatSaved,0,app.heading);label(L"Saved locally",570,314,266,21,app.smallFont);
+    make(L"STATIC",L"0",SS_LEFT,896,274,266,35,IdStatFavorite,0,app.heading);label(L"Favorites",896,314,266,21,app.smallFont);
     button(L"Browse designs",202,382,253,44,IdDiscoverBrowse);button(L"Open designer",465,382,253,44,IdDiscoverDesign);button(L"Your saved designs",728,382,253,44,IdDiscoverSaved);button(L"Try a random preset",991,382,253,44,IdDiscoverRandom);
-    label(L"FEATURED ORIGINALS",204,452,1038,24,app.smallFont);
+    label(L"Featured originals",204,452,1038,24,app.smallFont);
     for(int i=0;i<4;++i)button(gallery()[std::array<int,4>{0,1,3,6}[i]].name,202+i*263,486,253,182,IdFeaturedBase+i);
     label(L"Local collection • No accounts or telemetry.",204,682,1023,26,app.smallFont);
     app.buildingPage=5;
@@ -899,7 +899,7 @@ void addControls(){
     button(L"Edit current reticle",548,690,254,28,IdSavedEdit);button(L"Rename selected",812,690,207,28,IdSavedRename);button(L"Delete selected",1029,690,215,28,IdSavedDelete);
     app.buildingPage=6;
     label(L"Settings",202,111,1040,39,app.heading);
-    label(L"DISPLAY",204,169,1010,25,app.smallFont);
+    label(L"Display",204,169,1010,25,app.smallFont);
     label(L"Windowed / borderless native overlay",204,208,1010,32);make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,204,270,1025,20,IdDisplayInfo,0,app.smallFont);
     label(L"Tracks only an explicitly approved foreground app. Exclusive fullscreen is not supported.",204,242,1000,24,app.smallFont);
     make(L"STATIC",L"POSITION & SIZE / Layer 1",SS_LEFT|SS_NOPREFIX,204,316,1010,25,IdSettingsLayer,0,app.smallFont);
@@ -907,7 +907,7 @@ void addControls(){
     label(L"Position X",204,409,300,30);button(L"Move left one pixel",480,402,110,38,IdPosLeft);button(L"Move right one pixel",610,402,110,38,IdPosRight);make(L"EDIT",L"0",WS_TABSTOP|ES_AUTOHSCROLL|ES_RIGHT,740,402,100,38,IdPreciseX,WS_EX_CLIENTEDGE);make(L"STATIC",L"",SS_LEFT,860,411,380,28,IdXValue);SendMessageW(control(IdPreciseX),EM_SETLIMITTEXT,5,0);
     label(L"Position Y",204,461,300,30);button(L"Move up one pixel",480,454,110,38,IdPosUp);button(L"Move down one pixel",610,454,110,38,IdPosDown);make(L"EDIT",L"0",WS_TABSTOP|ES_AUTOHSCROLL|ES_RIGHT,740,454,100,38,IdPreciseY,WS_EX_CLIENTEDGE);make(L"STATIC",L"",SS_LEFT,860,463,380,28,IdYValue);SendMessageW(control(IdPreciseY),EM_SETLIMITTEXT,5,0);
     button(L"Center selected layer",480,508,240,38,IdCenter);button(L"Apply X / Y",740,508,170,38,IdApplyPosition);label(L"−200 to 200 px",930,518,280,24,app.smallFont);
-    label(L"STARTUP & PRIVACY",204,583,1010,25,app.smallFont);
+    label(L"Startup & privacy",204,583,1010,25,app.smallFont);
     label(L"Always starts paused. Preferences and designs are stored on this device; no network or capture access.",204,619,995,49,app.smallFont);
     app.buildingPage=-1;
     make(L"STATIC",L"Paused • add an approved app; preview is always available.",SS_LEFT,202,744,750,27,IdStatus,0,app.smallFont);
@@ -1440,7 +1440,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
     }
     HANDLE singleton=CreateMutexW(nullptr,TRUE,L"Local\\BOERStudio.Crosshair");
     if(!singleton)return 1;
-    if(GetLastError()==ERROR_ALREADY_EXISTS){HWND old=FindWindowW(L"BoerCrosshairEditor",nullptr);if(old&&textOf(old)==EditorTitle){ShowWindow(old,SW_RESTORE);SetForegroundWindow(old);}else{MessageBoxW(nullptr,L"Another version of BOER Crosshair is still running.\n\nOpen its tray icon and choose Exit BOER Crosshair (or use Exit inside the editor). The regular window X only hides it. Then launch this new executable again. Your saved settings will be kept.\n\nThe currently running application has not been closed or modified.",L"BOER Crosshair 0.7.0 — close previous version",MB_OK|MB_ICONINFORMATION);}CloseHandle(singleton);return 0;}
+    if(GetLastError()==ERROR_ALREADY_EXISTS){HWND old=FindWindowW(L"BoerCrosshairEditor",nullptr);if(old&&textOf(old)==EditorTitle){ShowWindow(old,SW_RESTORE);SetForegroundWindow(old);}else{MessageBoxW(nullptr,L"Another version of BOER Crosshair is still running.\n\nOpen its tray icon and choose Exit BOER Crosshair (or use Exit inside the editor). The regular window X only hides it. Then launch this new executable again. Your saved settings will be kept.\n\nThe currently running application has not been closed or modified.",L"BOER Crosshair 0.8.0 — close previous version",MB_OK|MB_ICONINFORMATION);}CloseHandle(singleton);return 0;}
     PWSTR local=nullptr;
     if(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&local)!=S_OK){CloseHandle(singleton);return 2;}
     app.config=std::filesystem::path(local)/L"BOER Crosshair"/L"profiles.ini";CoTaskMemFree(local);
