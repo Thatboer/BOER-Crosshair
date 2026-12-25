@@ -670,7 +670,7 @@ LRESULT CALLBACK hotkeySubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DW
 }
 void drawComboArrow(HWND h,HDC dc){
     RECT rc{};GetClientRect(h,&rc);int width=std::max(static_cast<int>(GetSystemMetrics(SM_CXVSCROLL)),px(19));RECT arrow{rc.right-width,rc.top,rc.right,rc.bottom};FillRect(dc,&arrow,app.field);
-    HBRUSH border=CreateSolidBrush(GetFocus()==h?Accent:Edge);RECT selection{rc.left,rc.top,arrow.left,rc.bottom};FrameRect(dc,&selection,border);InflateRect(&selection,-1,-1);FrameRect(dc,&selection,border);FrameRect(dc,&arrow,border);DeleteObject(border);HPEN p=CreatePen(PS_SOLID,std::max(1,px(2)),Muted);auto old=SelectObject(dc,p);int cx=(arrow.left+arrow.right)/2,cy=(arrow.top+arrow.bottom)/2,k=std::max(3,px(4));MoveToEx(dc,cx-k,cy-k/2,nullptr);LineTo(dc,cx,cy+k/2);LineTo(dc,cx+k,cy-k/2);SelectObject(dc,old);DeleteObject(p);
+    HBRUSH border=CreateSolidBrush(GetFocus()==h?Accent:Edge);RECT selection{rc.left,rc.top,arrow.left,rc.bottom};FrameRect(dc,&selection,border);FrameRect(dc,&arrow,border);DeleteObject(border);int size=std::max(11,std::min(width-3,px(17)));boer_icons::draw(dc,boer_icons::Icon::ChevronDown,(arrow.left+arrow.right-size)/2,(arrow.top+arrow.bottom-size)/2,size,GetFocus()==h?Accent:Muted);
 }
 LRESULT CALLBACK comboSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
     if(msg==WM_PAINT){LRESULT r=DefSubclassProc(h,msg,w,l);HDC dc=GetDC(h);if(dc){drawComboArrow(h,dc);ReleaseDC(h,dc);}return r;}
@@ -680,7 +680,7 @@ LRESULT CALLBACK comboSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWO
 }
 void drawCheck(HWND h,HDC dc){RECT rc{};GetClientRect(h,&rc);FillRect(dc,&rc,app.panel);bool checked=SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED,enabled=IsWindowEnabled(h)!=FALSE;
     int k=std::max(11,px(17)),cy=(rc.top+rc.bottom)/2;RECT square{2,cy-k/2,2+k,cy-k/2+k};HBRUSH b=CreateSolidBrush(checked?RGB(111,76,191):Field);HPEN p=CreatePen(PS_SOLID,1,checked||GetFocus()==h?Accent:RGB(93,88,118));auto ob=SelectObject(dc,b),op=SelectObject(dc,p);RoundRect(dc,square.left,square.top,square.right,square.bottom,px(4),px(4));SelectObject(dc,op);SelectObject(dc,ob);DeleteObject(b);DeleteObject(p);
-    if(checked){auto pen=CreatePen(PS_SOLID,std::max(1,px(2)),Ink);auto old=SelectObject(dc,pen);MoveToEx(dc,square.left+k/4,square.top+k/2,nullptr);LineTo(dc,square.left+k/2,square.top+3*k/4);LineTo(dc,square.left+3*k/4,square.top+k/4);SelectObject(dc,old);DeleteObject(pen);}
+    if(checked){int size=std::max(9,k-1);boer_icons::draw(dc,boer_icons::Icon::Check,square.left+(k-size)/2,square.top+(k-size)/2,size,Ink);}
     rc.left=square.right+px(8);auto old=SelectObject(dc,reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0)));SetBkMode(dc,TRANSPARENT);SetTextColor(dc,enabled?Ink:Muted);auto title=textOf(h,100);DrawTextW(dc,title.c_str(),-1,&rc,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);if(old)SelectObject(dc,old);if(GetFocus()==h)DrawFocusRect(dc,&rc);
 }
 LRESULT CALLBACK checkSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
@@ -690,7 +690,7 @@ LRESULT CALLBACK checkSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWO
     if(msg==BM_SETCHECK||msg==WM_LBUTTONDOWN||msg==WM_LBUTTONUP||msg==WM_KEYUP||msg==WM_SETFOCUS||msg==WM_KILLFOCUS){auto r=DefSubclassProc(h,msg,w,l);InvalidateRect(h,nullptr,FALSE);return r;}
     if(msg==WM_NCDESTROY)RemoveWindowSubclass(h,checkSubclass,id);return DefSubclassProc(h,msg,w,l);
 }
-void drawStepper(HWND h,HDC dc){RECT r{};GetClientRect(h,&r);FillRect(dc,&r,app.field);HBRUSH edge=CreateSolidBrush(Edge);FrameRect(dc,&r,edge);int mid=r.bottom/2;RECT divider{r.left+1,mid,r.right-1,mid+1};FillRect(dc,&divider,edge);DeleteObject(edge);auto p=CreatePen(PS_SOLID,std::max(1,px(1)),Ink);auto old=SelectObject(dc,p);int x=(r.left+r.right)/2,k=std::max(2,px(3));for(int i=0;i<2;++i){int y=i?mid+(r.bottom-mid)/2:mid/2;int d=i?1:-1;MoveToEx(dc,x-k,y-d,nullptr);LineTo(dc,x,y+d*k/2);LineTo(dc,x+k,y-d);}SelectObject(dc,old);DeleteObject(p);}
+void drawStepper(HWND h,HDC dc){RECT r{};GetClientRect(h,&r);FillRect(dc,&r,app.field);HBRUSH edge=CreateSolidBrush(Edge);FrameRect(dc,&r,edge);int mid=r.bottom/2;RECT divider{r.left+1,mid,r.right-1,mid+1};FillRect(dc,&divider,edge);DeleteObject(edge);int size=std::max(8,std::min({static_cast<int>(r.right-r.left)-2,mid-1,px(13)}));for(int i=0;i<2;++i){int y=i?mid+(r.bottom-mid)/2:mid/2;boer_icons::draw(dc,i?boer_icons::Icon::ChevronDown:boer_icons::Icon::ChevronUp,(r.left+r.right-size)/2,y-size/2,size,IsWindowEnabled(h)?Ink:Muted);}}
 LRESULT CALLBACK stepperSubclass(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR){
     if(msg==WM_PAINT){PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);drawStepper(h,dc);EndPaint(h,&ps);return 0;}
     if(msg==WM_PRINTCLIENT){drawStepper(h,reinterpret_cast<HDC>(w));return 0;}
@@ -852,7 +852,7 @@ void addControls(){
     label(L"Browse",202,111,1040,39,app.heading);
     searchBox(IdSearch,202,161,504,L"Search built-in designs");categoryCombo(IdCategory,716,160,244,false);sortCombo(IdBrowseSort,970,160,274,false);
     make(L"STATIC",L"",SS_LEFT,202,200,1038,22,IdBrowseCount,0,app.smallFont);
-    for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;make(L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x,y,253,143,IdPresetBase+i);make(L"BUTTON",L"Save",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x+171,y+7,75,29,IdBrowseSaveBase+i);}
+    for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;make(L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x,y,253,143,IdPresetBase+i);make(L"BUTTON",L"Save",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x+161,y+7,85,29,IdBrowseSaveBase+i);}
     make(L"STATIC",L"No presets match. Try a different name or collection.",SS_CENTER|SS_NOPREFIX,350,358,745,36,IdBrowseEmpty,0,app.font);button(L"Clear search & filters",580,408,280,42,IdBrowseClear);
     button(L"Previous page",202,690,163,28,IdBrowsePrev);button(L"Next page",375,690,163,28,IdBrowseNext);button(L"Edit current reticle",812,690,210,28,IdBrowseEdit);button(L"Featured gallery",1032,690,212,28,IdGallery);
     app.buildingPage=2;
@@ -892,7 +892,7 @@ void addControls(){
     label(L"Saved designs",202,111,1040,39,app.heading);
     searchBox(IdSavedSearch,202,161,504,L"Search your collection");categoryCombo(IdSavedCategory,716,160,244,true);sortCombo(IdSavedSort,970,160,274,true);
     make(L"STATIC",L"",SS_LEFT,202,200,1038,22,IdSavedCount,0,app.smallFont);
-    for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;make(L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x,y,253,143,IdSavedCardBase+i);make(L"BUTTON",L"Favorite",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x+155,y+7,91,29,IdSavedStarBase+i);}
+    for(int i=0;i<12;++i){int x=202+(i%4)*263,y=230+(i/4)*151;make(L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x,y,253,143,IdSavedCardBase+i);make(L"BUTTON",L"Favorite",WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS,x+145,y+7,101,29,IdSavedStarBase+i);}
     make(L"STATIC",L"Your collection starts here. Save a preset or create your own.",SS_CENTER|SS_NOPREFIX,350,358,745,36,IdSavedEmpty,0,app.font);button(L"Clear search & filters",580,408,280,42,IdSavedClear);button(L"Browse original presets",454,408,252,42,IdSavedBrowseCTA);button(L"Create a new design",722,408,252,42,IdSavedCreateCTA);
     button(L"Previous page",202,690,163,28,IdSavedPrev);button(L"Next page",375,690,163,28,IdSavedNext);
     button(L"Edit current reticle",548,690,254,28,IdSavedEdit);button(L"Rename selected",812,690,207,28,IdSavedRename);button(L"Delete selected",1029,690,215,28,IdSavedDelete);
@@ -1280,6 +1280,7 @@ int selfTest(bool showQuick=false){
     std::error_code ec;std::filesystem::remove(app.config,ec);
     if(!init(GetModuleHandleW(nullptr),true))return 11;
     if(!boer_icons::verify())return 113;
+    if(!control(NumericSpinBase)||!control(FlagBase+4)||!control(IdGame))return 116;
     if(editorActionIcon(IdUndo)!=Icon::Undo2||editorActionIcon(IdRedo)!=Icon::Redo2||editorActionIcon(IdSave)!=Icon::Save||textOf(control(IdUndo)).find(L"↶")!=std::wstring::npos)return 115;
     if(!FindResourceW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(103),RT_RCDATA))return 114;
     if(app.keys[8]!=MAKEWORD('E',HOTKEYF_CONTROL))return 55;
